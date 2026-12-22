@@ -1,0 +1,1127 @@
+"""
+Hexagon grid path planning for agriculture.
+
+A field is covered by a hexagon grid. The centre of every hexagon is a waypoint.
+No-go zones (lakes, steep terrain) come from a segmentation mask of the field and
+are removed from the waypoint graph. On what is left we compare path planning
+methods:
+
+  * Dijkstra, A* and D* Lite for a route from a start waypoint to a goal waypoint
+    (D* Lite also repairs its route when a new no-go zone appears mid-mission)
+  * a coverage tour that visits every free waypoint inside the fence
+    (nearest neighbour, then 2-opt), with every leg routed around no-go zones
+
+This is the continuation of Test_13(TSP).py (Hex-Grid repo). The grid generation,
+the fence shape and the nearest-neighbour idea are kept from that file; the bugs
+listed in README.md are fixed.
+
+Needs only numpy and Pillow:  pip install numpy pillow
+Run:                          python hex_path_planning.py
+Use your own segmentation:    python hex_path_planning.py --mask my_mask.png
+                              (white = no-go, black = free; it is stretched over the field)
+"""
+
+import argparse
+import heapq
+import json
+import time
+
+import numpy as np
+from PIL import Image
+
+# Definitions (same names and values as Test_13)
+radius = 2
+hexagon_twist_angle = 60
+grid_twist_angle = 60
+gap_factor = 0.999
+
+# Field size in metres-like units and pixels per unit of the field image
+field_size = 60
+pixels_per_unit = 10
+
+# A cell is a no-go cell if at least this share of it is no-go in the mask
+nogo_cell_fraction = 0.3
+
+# Terrain steeper than this slope (rise over run) is treated as a no-go zone
+max_slope = 0.35
+
+
+# Function to rotate points
+def rotate_points(x, y, angle):
+    rotated_x = x * np.cos(angle) - y * np.sin(angle)
+    rotated_y = x * np.sin(angle) + y * np.cos(angle)
+    return rotated_x, rotated_y
+
+
+def distance_between_points(x1, y1, x2, y2):
+    """Euclidean distance. (Test_13 had *2 instead of **2 here.)"""
+    return np.sqrt((x1 - x2) ** 2 + (y1 - y2) ** 2)
+
+
+# ---------------------------------------------------------------------------
+# 1. Hexagon grid
+# ---------------------------------------------------------------------------
+
+def generate_honeycomb_centers(range_val, extra_rotation=0.0):
+    """Honeycomb centres exactly as in Test_13, then both twists (plus an optional extra twist in degrees)."""
+    center_x = []
+    center_y = []
+    for i in range(-range_val, range_val + 1):
+        for j in range(-range_val, range_val + 1):
+            cx = (3 * radius * j) - (j) * 1.5 * radius
+            cy = np.sqrt(3) * radius * i + (j % 2) * np.sqrt(3) * radius / 2
+            center_x.append(cx)
+            center_y.append(cy)
+    center_x = np.array(center_x)
+    center_y = np.array(center_y)
+
+    hexagon_twist_angle_rad = np.deg2rad(hexagon_twist_angle)
+    grid_twist_angle_rad = np.deg2rad(grid_twist_angle + extra_rotation)
+    rotated_center_x, rotated_center_y = rotate_points(center_x, center_y, hexagon_twist_angle_rad)
+    # Both twists. Test_13 planned its tour on rotated_center_x (one twist) but
+    # drew grid_center_x (two twists), so the tour was on different points.
+    grid_center_x, grid_center_y = rotate_points(rotated_center_x, rotated_center_y, grid_twist_angle_rad)
+    return grid_center_x, grid_center_y
+
+
+def hexagon_vertices(cx, cy, scale=1.0, rotation=0.0):
+    t = np.linspace(0, 2 * np.pi, 7)[:-1] + np.deg2rad(rotation)
+    return cx + scale * radius * np.cos(t), cy + scale * radius * np.sin(t)
+
+
+# ---------------------------------------------------------------------------
+# 2. Fence (custom fence 1 from Test_13, scaled to the field)
+# ---------------------------------------------------------------------------
+
+custom_fence_1_x = [0, 5, 8, 10, 8, 5, 0, -5, -8, -10, -8, -5, 0]
+custom_fence_1_y = [15, 10, 5, 0, -5, -10, -15, -10, -5, 0, 5, 10, 15]
+
+
+def make_fence(scale=2.6, stretch_y=0.72):
+    fx = np.array(custom_fence_1_x, dtype=float) * scale + field_size / 2
+    fy = np.array(custom_fence_1_y, dtype=float) * scale * stretch_y + field_size / 2
+    return fx, fy
+
+
+def points_in_polygon(px, py, poly_x, poly_y):
+    """Ray casting point-in-polygon (replaces matplotlib Path so numpy is enough)."""
+    px = np.asarray(px, dtype=float)
+    py = np.asarray(py, dtype=float)
+    inside = np.zeros(px.shape, dtype=bool)
+    n = len(poly_x)
+    j = n - 1
+    for i in range(n):
+        xi, yi, xj, yj = poly_x[i], poly_y[i], poly_x[j], poly_y[j]
+        crosses = ((yi > py) != (yj > py)) & (px < (xj - xi) * (py - yi) / (yj - yi + 1e-12) + xi)
+        inside ^= crosses
+        j = i
+    return inside
+
+
+# ---------------------------------------------------------------------------
+# 3. Field and segmentation of no-go zones
+# ---------------------------------------------------------------------------
+
+def make_synthetic_field(seed=7):
+    """
+    Makes a test field: an RGB image (crops, a lake) and an elevation map (a ridge).
+    Stands in for a drone orthophoto + DEM until a real field is plugged in.
+    """
+    rng = np.random.default_rng(seed)
+    n = field_size * pixels_per_unit
+    ys, xs = np.mgrid[0:n, 0:n] / pixels_per_unit          # field units, y down in image
+    yw = field_size - ys                                    # y up, like the plots
+
+    # Elevation: a steep ridge across the middle with a gap, plus a gentle hill
+    ridge = 9.0 * np.exp(-((yw - 0.55 * xs - 9.0) ** 2) / (2 * 1.7 ** 2))
+    gap = np.exp(-((xs - 36.0) ** 2 + (yw - 28.8) ** 2) / (2 * 4.5 ** 2))
+    ridge *= (1 - 0.97 * gap)
+    ridge *= ((xs > 12) & (xs < 47))
+    hill = 3.0 * np.exp(-((xs - 45) ** 2 + (yw - 48) ** 2) / (2 * 6.0 ** 2))
+    elevation = ridge + hill
+
+    # Lakes: one big, one small, slightly irregular edges
+    wobble = 1.0 + 0.08 * np.sin(np.arctan2(yw - 20, xs - 22) * 5)
+    lake = ((xs - 22) ** 2 / 7.5 ** 2 + (yw - 20) ** 2 / 5.0 ** 2) < wobble
+    lake |= ((xs - 41) ** 2 + (yw - 43) ** 2) < 3.2 ** 2
+
+    # Colour image: crop rows in green, lake in blue, shaded ridge in brown
+    rows = 0.5 + 0.5 * np.sin(xs * 2.2)
+    img = np.zeros((n, n, 3), dtype=float)
+    img[..., 0] = 70 + 25 * rows
+    img[..., 1] = 135 + 35 * rows
+    img[..., 2] = 55 + 10 * rows
+    shade = np.clip(elevation / 9.0, 0, 1)[..., None]
+    img = img * (1 - shade) + np.array([150, 120, 85]) * shade
+    img[lake] = np.array([45, 105, 190])
+    img += rng.normal(0, 6, img.shape)
+    img = np.clip(img, 0, 255).astype(np.uint8)
+    return img, elevation
+
+
+def segment_no_go(img, elevation):
+    """
+    Segmentation of no-go zones.
+      water : blue clearly above red and green
+      steep : slope of the elevation map above max_slope
+    Returns a boolean mask (True = no-go) with the same size as the image.
+    """
+    r = img[..., 0].astype(int)
+    g = img[..., 1].astype(int)
+    b = img[..., 2].astype(int)
+    water = (b > r + 40) & (b > g + 20)
+
+    gy, gx = np.gradient(elevation, 1.0 / pixels_per_unit)
+    slope = np.hypot(gx, gy)
+    steep = slope > max_slope
+    return water | steep, water, steep
+
+
+def load_mask(path):
+    n = field_size * pixels_per_unit
+    m = Image.open(path).convert("L").resize((n, n), Image.NEAREST)
+    return np.array(m) > 127
+
+
+def mask_value(mask, x, y):
+    """Looks up the mask at field coordinates (y up)."""
+    n = mask.shape[0]
+    col = np.clip((np.asarray(x) * pixels_per_unit).astype(int), 0, n - 1)
+    row = np.clip(((field_size - np.asarray(y)) * pixels_per_unit).astype(int), 0, n - 1)
+    return mask[row, col]
+
+
+def cell_nogo_fraction(mask, cx, cy):
+    """Share of 37 sample points inside the hexagon that are no-go."""
+    samples_x, samples_y = [cx], [cy]
+    for ring, count in ((0.33, 6), (0.62, 12), (0.88, 18)):
+        t = np.linspace(0, 2 * np.pi, count, endpoint=False)
+        samples_x.extend(cx + ring * radius * np.cos(t))
+        samples_y.extend(cy + ring * radius * np.sin(t))
+    return mask_value(mask, np.array(samples_x), np.array(samples_y)).mean()
+
+
+def segment_crosses_mask(mask, x1, y1, x2, y2, steps=25):
+    t = np.linspace(0, 1, steps)
+    return mask_value(mask, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t).any()
+
+
+# ---------------------------------------------------------------------------
+# 4. Waypoint graph
+# ---------------------------------------------------------------------------
+
+def build_waypoint_graph(mask, fence_x, fence_y, shift_x=0.0, shift_y=0.0, rotation=0.0):
+    """
+    Waypoints = hexagon centres inside the fence.
+    Free waypoints get graph nodes; edges join neighbouring hexagons
+    (distance sqrt(3) * radius) when the straight line between them is free.
+    """
+    range_val = int(field_size / radius) + 2
+    gx, gy = generate_honeycomb_centers(range_val, rotation)
+    gx = gx + field_size / 2 + shift_x
+    gy = gy + field_size / 2 + shift_y
+
+    keep = points_in_polygon(gx, gy, fence_x, fence_y)
+    wx, wy = gx[keep], gy[keep]
+
+    fractions = np.array([cell_nogo_fraction(mask, x, y) for x, y in zip(wx, wy)])
+    nogo = (fractions >= nogo_cell_fraction) | mask_value(mask, wx, wy)
+
+    free_idx = np.flatnonzero(~nogo)
+    node_x, node_y = wx[free_idx], wy[free_idx]
+
+    step = np.sqrt(3) * radius
+    adjacency = [dict() for _ in range(len(node_x))]
+    for a in range(len(node_x)):
+        d = distance_between_points(node_x[a], node_y[a], node_x, node_y)
+        for b in np.flatnonzero((d > 0) & (d < step * 1.01)):
+            if b in adjacency[a]:
+                continue
+            if segment_crosses_mask(mask, node_x[a], node_y[a], node_x[b], node_y[b]):
+                continue
+            adjacency[a][int(b)] = float(d[b])
+            adjacency[int(b)][a] = float(d[b])
+
+    return {
+        "all_x": wx, "all_y": wy, "all_nogo": nogo,
+        "x": node_x, "y": node_y, "adj": adjacency,
+        "placement": {"shift_x": float(shift_x), "shift_y": float(shift_y), "rotation": float(rotation)},
+    }
+
+
+def largest_component(adjacency):
+    seen = [-1] * len(adjacency)
+    best = []
+    for s in range(len(adjacency)):
+        if seen[s] >= 0:
+            continue
+        comp, stack = [], [s]
+        seen[s] = s
+        while stack:
+            u = stack.pop()
+            comp.append(u)
+            for v in adjacency[u]:
+                if seen[v] < 0:
+                    seen[v] = s
+                    stack.append(v)
+        if len(comp) > len(best):
+            best = comp
+    return sorted(best)
+
+
+# ---------------------------------------------------------------------------
+# 5. Point-to-point planners
+# ---------------------------------------------------------------------------
+
+def traceback(previous, start, goal):
+    path = []
+    node = goal
+    while node is not None:
+        path.append(node)
+        node = previous.get(node)
+    path.reverse()
+    return path if path and path[0] == start else []
+
+
+def path_length(path, x, y):
+    return float(sum(distance_between_points(x[a], y[a], x[b], y[b]) for a, b in zip(path, path[1:])))
+
+
+def dijkstra(adj, start, goal):
+    distance = {start: 0.0}
+    previous = {start: None}
+    visited = set()
+    queue = [(0.0, start)]
+    while queue:
+        d, u = heapq.heappop(queue)
+        if u in visited:
+            continue
+        visited.add(u)
+        if u == goal:
+            break
+        for v, w in adj[u].items():
+            nd = d + w
+            if v not in visited and nd < distance.get(v, np.inf):
+                distance[v] = nd
+                previous[v] = u
+                heapq.heappush(queue, (nd, v))
+    return traceback(previous, start, goal), len(visited)
+
+
+def a_star(adj, x, y, start, goal):
+    def heuristic(n):
+        return distance_between_points(x[n], y[n], x[goal], y[goal])
+
+    g_score = {start: 0.0}
+    previous = {start: None}
+    visited = set()
+    queue = [(heuristic(start), 0.0, start)]
+    while queue:
+        f, g, u = heapq.heappop(queue)
+        if u in visited:
+            continue
+        visited.add(u)
+        if u == goal:
+            break
+        for v, w in adj[u].items():
+            ng = g + w
+            if v not in visited and ng < g_score.get(v, np.inf):
+                g_score[v] = ng
+                previous[v] = u
+                heapq.heappush(queue, (ng + heuristic(v), ng, v))
+    return traceback(previous, start, goal), len(visited)
+
+
+def bfs(adj, start, goal):
+    """Fewest hexagon steps; ignores edge lengths (all hex steps are equal here, so it is still shortest)."""
+    previous = {start: None}
+    queue = [start]
+    head = 0
+    while head < len(queue):
+        u = queue[head]
+        head += 1
+        if u == goal:
+            break
+        for v in adj[u]:
+            if v not in previous:
+                previous[v] = u
+                queue.append(v)
+    return traceback(previous, start, goal), head
+
+
+def greedy_best_first(adj, x, y, start, goal):
+    """Always opens the waypoint closest to the goal. Fast, but the route is not guaranteed shortest."""
+    previous = {start: None}
+    visited = set()
+    queue = [(distance_between_points(x[start], y[start], x[goal], y[goal]), start)]
+    while queue:
+        _, u = heapq.heappop(queue)
+        if u in visited:
+            continue
+        visited.add(u)
+        if u == goal:
+            break
+        for v in adj[u]:
+            if v not in previous:
+                previous[v] = u
+                heapq.heappush(queue, (distance_between_points(x[v], y[v], x[goal], y[goal]), v))
+    return traceback(previous, start, goal), len(visited)
+
+
+class DStarLite:
+    """
+    D* Lite (Koenig and Likhachev, 2002) on the waypoint graph.
+    It searches from the goal back to the robot, so when edge costs change
+    (a new no-go zone is found) only the affected part of the search is redone.
+    """
+
+    def __init__(self, adj, x, y, start, goal):
+        self.adj = [dict(a) for a in adj]
+        self.x, self.y = x, y
+        self.start, self.goal = start, goal
+        self.km = 0.0
+        self.g = {}
+        self.rhs = {goal: 0.0}
+        self.queue = []
+        self.expanded = 0
+        heapq.heappush(self.queue, (self.key(goal), goal))
+
+    def h(self, a, b):
+        return distance_between_points(self.x[a], self.y[a], self.x[b], self.y[b])
+
+    def key(self, s):
+        m = min(self.g.get(s, np.inf), self.rhs.get(s, np.inf))
+        # rounded so that floating-point noise does not stop the search too early
+        return (round(float(m + self.h(self.start, s) + self.km), 9), round(float(m), 9))
+
+    def update_vertex(self, u):
+        if u != self.goal:
+            self.rhs[u] = min((w + self.g.get(v, np.inf) for v, w in self.adj[u].items()), default=np.inf)
+        if self.g.get(u, np.inf) != self.rhs.get(u, np.inf):
+            heapq.heappush(self.queue, (self.key(u), u))
+
+    def compute_shortest_path(self):
+        while self.queue:
+            k_old, u = self.queue[0]
+            g_u, rhs_u = self.g.get(u, np.inf), self.rhs.get(u, np.inf)
+            if g_u == rhs_u:                      # stale entry
+                heapq.heappop(self.queue)
+                continue
+            start_done = (self.rhs.get(self.start, np.inf) == self.g.get(self.start, np.inf))
+            if k_old >= self.key(self.start) and start_done:
+                break
+            heapq.heappop(self.queue)
+            k_new = self.key(u)
+            if k_old < k_new:
+                heapq.heappush(self.queue, (k_new, u))
+                continue
+            self.expanded += 1
+            if g_u > rhs_u:
+                self.g[u] = rhs_u
+                for v in self.adj[u]:
+                    self.update_vertex(v)
+            else:
+                self.g[u] = np.inf
+                self.update_vertex(u)
+                for v in self.adj[u]:
+                    self.update_vertex(v)
+
+    def path(self):
+        if self.g.get(self.start, np.inf) == np.inf:
+            return []
+        path, node, guard = [self.start], self.start, 0
+        while node != self.goal and guard < len(self.adj):
+            node = min(self.adj[node], key=lambda v: self.adj[node][v] + self.g.get(v, np.inf))
+            path.append(node)
+            guard += 1
+        return path
+
+    def move_to(self, node):
+        self.km += self.h(self.start, node)
+        self.start = node
+
+    def block_nodes(self, blocked):
+        """New no-go cells: every edge touching them becomes impassable."""
+        touched = set()
+        for u in blocked:
+            for v in list(self.adj[u]):
+                self.adj[u][v] = np.inf
+                self.adj[v][u] = np.inf
+                touched.update((u, v))
+        for u in touched:
+            self.update_vertex(u)
+
+
+def blocked_adjacency(adj, blocked):
+    blocked = set(blocked)
+    return [{} if u in blocked else {v: w for v, w in nbrs.items() if v not in blocked}
+            for u, nbrs in enumerate(adj)]
+
+
+# ---------------------------------------------------------------------------
+# 6. Coverage tour (TSP over all free waypoints)
+# ---------------------------------------------------------------------------
+
+def all_pairs_shortest(adj, nodes):
+    """Graph distances between every pair of waypoints, plus the routes."""
+    index = {n: i for i, n in enumerate(nodes)}
+    dist = np.full((len(nodes), len(nodes)), np.inf)
+    prev = []
+    for i, s in enumerate(nodes):
+        d_s = {s: 0.0}
+        p_s = {s: None}
+        queue, done = [(0.0, s)], set()
+        while queue:
+            d, u = heapq.heappop(queue)
+            if u in done:
+                continue
+            done.add(u)
+            dist[i, index[u]] = d
+            for v, w in adj[u].items():
+                if d + w < d_s.get(v, np.inf):
+                    d_s[v] = d + w
+                    p_s[v] = u
+                    heapq.heappush(queue, (d + w, v))
+        prev.append(p_s)
+    return dist, prev
+
+
+def find_nearest_neighbor(current_waypoint, unvisited, dist):
+    return min(unvisited, key=lambda w: dist[current_waypoint, w])
+
+
+def solve_tsp_nearest_neighbor(dist, start=0):
+    """Nearest neighbour on graph distances (Test_13 used broken straight-line distances)."""
+    unvisited = set(range(len(dist)))
+    unvisited.remove(start)
+    order = [start]
+    current = start
+    while unvisited:
+        current = find_nearest_neighbor(current, unvisited, dist)
+        order.append(current)
+        unvisited.remove(current)
+    return order
+
+
+def boustrophedon_order(nodes, x, y, rotation, start_idx):
+    """
+    Lawnmower order, the usual pattern for farm machinery: go along one row of
+    hexagons, step to the next row, come back the other way.
+    Rows follow the grid's own direction.
+    """
+    angle = np.deg2rad(hexagon_twist_angle + grid_twist_angle + rotation)
+    px = np.array([x[n] for n in nodes])
+    py = np.array([y[n] for n in nodes])
+    u, v = rotate_points(px, py, -angle)          # into the grid's frame: columns are 1.5*radius apart
+    col = np.round((u - u[0]) / (1.5 * radius)).astype(int)
+    order = []
+    for k, c in enumerate(sorted(set(col))):
+        members = np.flatnonzero(col == c)
+        members = members[np.argsort(v[members])]
+        order.extend(members if k % 2 == 0 else members[::-1])
+    order = [int(i) for i in order]
+    s = order.index(start_idx)
+    return order[s:] + order[:s]
+
+
+def tour_through(members, dist, base):
+    """Closed NN + 2-opt tour that starts and ends at the base."""
+    idx = [base] + [m for m in members if m != base]
+    sub = dist[np.ix_(idx, idx)]
+    order = two_opt(solve_tsp_nearest_neighbor(sub, 0), sub)
+    return [idx[i] for i in order], calculate_total_distance(order, sub)
+
+
+def battery_subzones(dist, px, py, base, battery_limit):
+    """
+    Splits the waypoints into subzones, one flight per battery charge.
+    Sweep heuristic: sort waypoints by angle around the base, keep adding them to the
+    current subzone while its tour (base -> waypoints -> base) still fits the battery.
+    """
+    others = [i for i in range(len(dist)) if i != base]
+    angles = np.arctan2(py[others] - py[base], px[others] - px[base])
+    sweep = [others[i] for i in np.argsort(angles)]
+    # start the sweep at the largest angular gap so a subzone does not wrap around
+    gaps = np.diff(np.sort(angles), append=np.sort(angles)[0] + 2 * np.pi)
+    cut = int(np.argmax(gaps)) + 1
+    sweep = sweep[cut:] + sweep[:cut]
+
+    zones, current = [], []
+    for w in sweep:
+        trial = current + [w]
+        _, length = tour_through(trial, dist, base)
+        if current and length > battery_limit:
+            zones.append(current)
+            current = [w]
+        else:
+            current = trial
+    if current:
+        zones.append(current)
+    flights = []
+    for z in zones:
+        order, length = tour_through(z, dist, base)
+        flights.append({"order": order, "length": length, "waypoints": len(z)})
+    return flights
+
+
+def battery_split(tour, dist, base, battery_limit):
+    """
+    Route first, split second: take the single best tour, then cut it into flights
+    (base -> a run of consecutive stops -> base) so each fits one charge, with the fewest
+    charges and then the shortest total distance. Dynamic programming over the cut points, O(n^2).
+    The idea of planning one tour and inserting recharging stops follows Alyassi et al.,
+    "Autonomous Recharging and Flight Mission Planning for Battery-Operated Autonomous
+    Drones", IEEE T-ASE 2023.
+    """
+    k = tour.index(base)
+    stops = (tour[k:] + tour[:k])[1:]
+    n = len(stops)
+    best = [(0, 0.0)] + [(np.inf, np.inf)] * n          # (flights, distance): fewest charges first
+    cut = [0] * (n + 1)
+    for j in range(1, n + 1):
+        run = 0.0
+        for i in range(j, 0, -1):                      # flight covers stops[i-1 .. j-1]
+            if i < j:
+                run += dist[stops[i - 1], stops[i]]
+            cost = dist[base, stops[i - 1]] + run + dist[stops[j - 1], base]
+            if cost > battery_limit and i < j:
+                break
+            if cost > battery_limit:
+                continue
+            option = (best[i - 1][0] + 1, best[i - 1][1] + cost)
+            if option < best[j]:
+                best[j] = option
+                cut[j] = i - 1
+    flights, j = [], n
+    while j > 0:
+        i = cut[j]
+        members = stops[i:j]
+        order = [base] + members
+        length = float(sum(dist[a, b] for a, b in zip(order, order[1:] + order[:1])))
+        flights.append({"order": order, "length": length, "waypoints": len(members)})
+        j = i
+    return flights[::-1]
+
+
+def calculate_total_distance(order, dist, closed=True):
+    total = sum(dist[a, b] for a, b in zip(order, order[1:]))
+    if closed:
+        total += dist[order[-1], order[0]]
+    return float(total)
+
+
+def two_opt(order, dist, max_rounds=50):
+    """2-opt on a closed tour. Graph distances are symmetric, so reversing a segment is safe."""
+    order = list(order)
+    n = len(order)
+    for _ in range(max_rounds):
+        improved = False
+        for i in range(1, n - 1):
+            a, b = order[i - 1], order[i]
+            for k in range(i + 1, n):
+                c, d = order[k], order[(k + 1) % n]
+                delta = dist[a, c] + dist[b, d] - dist[a, b] - dist[c, d]
+                if delta < -1e-9:
+                    order[i:k + 1] = reversed(order[i:k + 1])
+                    b = order[i]
+                    improved = True
+        if not improved:
+            break
+    return order
+
+
+def or_opt(order, dist):
+    """Moves chains of 1-3 waypoints to a better place in the closed tour (first improvement)."""
+    order = list(order)
+    n = len(order)
+    improved = True
+    while improved:
+        improved = False
+        for seg in (1, 2, 3):
+            for i in range(1, n - seg + 1):
+                prev_i, first, last = order[i - 1], order[i], order[i + seg - 1]
+                nxt = order[(i + seg) % n]
+                removed = dist[prev_i, first] + dist[last, nxt] - dist[prev_i, nxt]
+                rest = order[:i] + order[i + seg:]
+                chain = order[i:i + seg]
+                best_gain, best_j, best_rev = 1e-9, None, False
+                for j in range(len(rest)):
+                    a, b = rest[j], rest[(j + 1) % len(rest)]
+                    add = dist[a, first] + dist[last, b] - dist[a, b]
+                    add_r = dist[a, last] + dist[first, b] - dist[a, b]
+                    if removed - add > best_gain:
+                        best_gain, best_j, best_rev = removed - add, j, False
+                    if removed - add_r > best_gain:
+                        best_gain, best_j, best_rev = removed - add_r, j, True
+                if best_j is not None:
+                    chain = chain[::-1] if best_rev else chain
+                    order = rest[:best_j + 1] + chain + rest[best_j + 1:]
+                    if order[0] != rest[0]:
+                        k = order.index(rest[0])
+                        order = order[k:] + order[:k]
+                    improved = True
+                    break
+            if improved:
+                break
+    return order
+
+
+def improve_tour(order, dist):
+    """2-opt and Or-opt in turn until neither finds a shorter tour."""
+    best = calculate_total_distance(order, dist)
+    while True:
+        order = or_opt(two_opt(order, dist), dist)
+        length = calculate_total_distance(order, dist)
+        if length > best - 1e-9:
+            return order
+        best = length
+
+
+def expand_tour(order, nodes, prev):
+    """Turns the waypoint order into the real route along graph edges (around no-go zones)."""
+    route = [nodes[order[0]]]
+    for a, b in zip(order, order[1:] + order[:1]):
+        leg = traceback(prev[a], nodes[a], nodes[b]) or [nodes[a], nodes[b]]   # no detour exists: fly over
+        route.extend(leg[1:])
+    return route
+
+
+def straight_legs_crossing_nogo(order, nodes, x, y, mask):
+    count = 0
+    for a, b in zip(order, order[1:] + order[:1]):
+        p, q = nodes[a], nodes[b]
+        if segment_crosses_mask(mask, x[p], y[p], x[q], y[q]):
+            count += 1
+    return count
+
+
+def coverage_tour(adj, nodes, start):
+    """NN + 2-opt tour over `nodes` (graph distances). Returns order, length, route, dist, prev."""
+    dist, prev = all_pairs_shortest(adj, nodes)
+    s_idx = nodes.index(start)
+    nn_order = solve_tsp_nearest_neighbor(dist, s_idx)
+    opt_order = two_opt(nn_order, dist)
+    return {"nn_order": nn_order, "order": opt_order, "dist": dist, "prev": prev,
+            "nn_length": calculate_total_distance(nn_order, dist),
+            "length": calculate_total_distance(opt_order, dist),
+            "route": expand_tour(opt_order, nodes, prev)}
+
+
+# ---------------------------------------------------------------------------
+# 7. Grid placement: fit the most hexagons into one path
+# ---------------------------------------------------------------------------
+#
+# The original research question (Problem Statement.docx): move and rotate the
+# grid so the fence holds the most waypoints. Here the score is the number of
+# free hexagons one path can reach (largest connected part of the free graph),
+# and ties are broken by the shortest coverage tour. A coarse search over shifts
+# and twists is followed by Monte Carlo refinement around the best placement.
+
+def connected_restriction(graph):
+    comp = largest_component(graph["adj"])
+    comp_set = set(comp)
+    adj = [{v: w for v, w in nbrs.items() if v in comp_set} if u in comp_set else {}
+           for u, nbrs in enumerate(graph["adj"])]
+    return comp, adj
+
+
+def lattice_shift(u, v, rotation):
+    """Shift inside one period of the hexagon lattice (u, v in [0, 1))."""
+    total = np.deg2rad(hexagon_twist_angle + grid_twist_angle + rotation)
+    sx, sy = rotate_points(u * 1.5 * radius, v * np.sqrt(3) * radius, total)
+    return float(sx), float(sy)
+
+
+def evaluate_placement(mask, fence_x, fence_y, u, v, rotation):
+    sx, sy = lattice_shift(u, v, rotation)
+    graph = build_waypoint_graph(mask, fence_x, fence_y, sx, sy, rotation)
+    comp, adj = connected_restriction(graph)
+    return {"u": u, "v": v, "rotation": rotation, "graph": graph, "comp": comp, "adj": adj, "count": len(comp)}
+
+
+def tour_length_for(c):
+    if "tour_length" not in c:
+        x, y = c["graph"]["x"], c["graph"]["y"]
+        start = min(c["comp"], key=lambda n: (y[n], x[n]))
+        c["tour_length"] = coverage_tour(c["adj"], c["comp"], start)["length"]
+    return c["tour_length"]
+
+
+def placement_search(mask, fence_x, fence_y, method, budget=250, seed=1):
+    """
+    Searches shifts (u, v inside one lattice period) and extra twists (0-60 degrees,
+    the hexagon repeats every 60) for the placement with the most hexagons in one path.
+      grid        : even steps over twist and shift
+      monte_carlo : random placements
+      genetic     : population of placements, tournament selection, blend crossover
+                    (as in Test_13's crossover), mutation, the best two kept each generation
+    Returns the best (u, v, twist, count) and how the best count grew per evaluation.
+    """
+    rng = np.random.default_rng(seed)
+    history, best = [], None
+
+    def score(u, v, rot):
+        nonlocal best
+        sx, sy = lattice_shift(u, v, rot)
+        graph = build_waypoint_graph(mask, fence_x, fence_y, sx, sy, rot)
+        count = len(largest_component(graph["adj"]))
+        if best is None or count > best[3]:
+            best = (u, v, rot, count)
+        history.append(best[3])
+        return count
+
+    if method == "grid":
+        rots = np.linspace(0, 60, 10, endpoint=False)
+        steps = int(round(np.sqrt(budget / len(rots))))
+        for rot in rots:
+            for u in np.arange(steps) / steps:
+                for v in np.arange(steps) / steps:
+                    score(float(u), float(v), float(rot))
+    elif method == "monte_carlo":
+        for _ in range(budget):
+            score(float(rng.random()), float(rng.random()), float(rng.random() * 60))
+    elif method == "genetic":
+        population_size = 25
+        generations = budget // population_size
+        population = [(rng.random(), rng.random(), rng.random() * 60) for _ in range(population_size)]
+        fitness = [score(*ind) for ind in population]
+        for _ in range(generations - 1):
+            ranked = sorted(range(population_size), key=lambda i: -fitness[i])
+            children = [population[ranked[0]], population[ranked[1]]]          # elitism
+            child_fit = [fitness[ranked[0]], fitness[ranked[1]]]
+            while len(children) < population_size:
+                a, b = (max(rng.choice(population_size, 3, replace=False), key=lambda i: fitness[i])
+                        for _ in range(2))
+                alpha = rng.random()
+                pa, pb = population[a], population[b]
+                child = [alpha * pa[k] + (1 - alpha) * pb[k] for k in range(3)]
+                child[0] = (child[0] + rng.normal(0, 0.06)) % 1.0
+                child[1] = (child[1] + rng.normal(0, 0.06)) % 1.0
+                child[2] = (child[2] + rng.normal(0, 3.0)) % 60
+                children.append(tuple(float(c) for c in child))
+                child_fit.append(score(*children[-1]))
+            population, fitness = children, child_fit
+    return best, history
+
+
+def optimize_grid_placement(mask, fence_x, fence_y, budget=250):
+    """Runs the three searches with the same budget; keeps the overall best (ties: shorter tour)."""
+    t0 = time.perf_counter()
+    searches = {}
+    for method in ("grid", "monte_carlo", "genetic"):
+        t1 = time.perf_counter()
+        b, hist = placement_search(mask, fence_x, fence_y, method, budget)
+        first = int(np.argmax(np.array(hist) >= b[3])) + 1
+        searches[method] = {"best_count": b[3], "evaluations": len(hist), "found_at": first,
+                            "seconds": time.perf_counter() - t1, "u": b[0], "v": b[1], "rotation": b[2],
+                            "history": hist}
+    finalists = [evaluate_placement(mask, fence_x, fence_y, r["u"], r["v"], r["rotation"]) for r in searches.values()]
+    best = min(finalists, key=lambda c: (-c["count"], tour_length_for(c)))
+    return best, searches, time.perf_counter() - t0
+
+
+# ---------------------------------------------------------------------------
+# 8. Experiment
+# ---------------------------------------------------------------------------
+
+def timed(fn, repeats):
+    t0 = time.perf_counter()
+    for _ in range(repeats):
+        out = fn()
+    return out, (time.perf_counter() - t0) / repeats * 1000.0
+
+
+def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, battery_limit=180.0):
+    img, elevation = make_synthetic_field()
+    if mask_path:
+        mask = load_mask(mask_path)
+        water = steep = None
+    else:
+        mask, water, steep = segment_no_go(img, elevation)
+
+    fence_x, fence_y = make_fence()
+
+    # Baseline = the Test_13 placement (no shift, no extra twist)
+    baseline = evaluate_placement(mask, fence_x, fence_y, 0.0, 0.0, 0.0)
+    tour_length_for(baseline)
+    if optimize:
+        best, searches, t_search = optimize_grid_placement(mask, fence_x, fence_y)
+    else:
+        best, searches, t_search = baseline, {}, 0.0
+    graph, comp, adj = best["graph"], best["comp"], best["adj"]
+    x, y = graph["x"], graph["y"]
+
+    # Start = lowest free waypoint, goal = highest free waypoint (opposite ends of the fence)
+    start = min(comp, key=lambda n: (y[n], x[n]))
+    goal = max(comp, key=lambda n: (y[n], -x[n]))
+
+    results = {"field": {
+        "waypoints_in_fence": int(len(graph["all_x"])),
+        "no_go_waypoints": int(graph["all_nogo"].sum()),
+        "free_waypoints": int(len(x)),
+        "free_waypoints_connected": int(len(comp)),
+        "edges": int(sum(len(a) for a in adj) // 2),
+        "hex_radius": radius,
+        "start": int(start), "goal": int(goal),
+    }}
+    results["placement"] = {
+        "baseline": {"hexagons_in_one_path": baseline["count"],
+                     "free_hexagons": int(len(baseline["graph"]["x"])),
+                     "tour_length": baseline["tour_length"],
+                     "hexagons_per_100": 100 * baseline["count"] / baseline["tour_length"]},
+        "optimized": {"hexagons_in_one_path": best["count"], "free_hexagons": int(len(x)),
+                      "tour_length": best["tour_length"],
+                      "hexagons_per_100": 100 * best["count"] / best["tour_length"],
+                      **graph["placement"]},
+        "searches": searches, "search_seconds": t_search,
+    }
+
+    # --- point to point ---------------------------------------------------
+    (p_dij, e_dij), t_dij = timed(lambda: dijkstra(adj, start, goal), repeats)
+    (p_ast, e_ast), t_ast = timed(lambda: a_star(adj, x, y, start, goal), repeats)
+
+    (p_bfs, e_bfs), t_bfs = timed(lambda: bfs(adj, start, goal), repeats)
+    (p_gbf, e_gbf), t_gbf = timed(lambda: greedy_best_first(adj, x, y, start, goal), repeats)
+
+    def dstar_initial():
+        planner = DStarLite(adj, x, y, start, goal)
+        planner.compute_shortest_path()
+        return planner
+    dstar, t_dst = timed(dstar_initial, repeats)
+    p_dst = dstar.path()
+    e_dst = dstar.expanded
+
+    results["point_to_point"] = {
+        "Dijkstra": {"length": path_length(p_dij, x, y), "expanded": e_dij, "ms": t_dij, "path": p_dij},
+        "A*": {"length": path_length(p_ast, x, y), "expanded": e_ast, "ms": t_ast, "path": p_ast},
+        "D* Lite": {"length": path_length(p_dst, x, y), "expanded": e_dst, "ms": t_dst, "path": p_dst},
+        "BFS": {"length": path_length(p_bfs, x, y), "expanded": e_bfs, "ms": t_bfs, "path": p_bfs},
+        "Greedy best-first": {"length": path_length(p_gbf, x, y), "expanded": e_gbf, "ms": t_gbf, "path": p_gbf},
+        "straight_line": float(distance_between_points(x[start], y[start], x[goal], y[goal])),
+    }
+
+    # --- replanning: a new no-go zone appears ahead of the robot -----------
+    # The drone flies 30% of the way, then finds a new no-go patch on its route:
+    # small = one hexagon (a tree, an animal), large = that hexagon and its neighbours.
+    # A patch is only used if the goal can still be reached.
+    moved = p_dst[: max(2, int(len(p_dst) * 0.3))]
+    robot = moved[-1]
+
+    def replan_case(large):
+        blocked, new_adj = [], adj
+        for k in range(len(moved) + 2, len(p_dst) - 1):
+            ahead = p_dst[k]
+            patch = [ahead] + list(adj[ahead]) if large else [ahead]
+            trial = [b for b in patch if b not in moved and b != goal]
+            trial_adj = blocked_adjacency(adj, trial)
+            if dijkstra(trial_adj, robot, goal)[0]:
+                blocked, new_adj = trial, trial_adj
+                break
+
+        def dstar_replan():
+            planner = DStarLite(adj, x, y, start, goal)
+            planner.compute_shortest_path()
+            planner.move_to(robot)
+            before = planner.expanded
+            planner.block_nodes(blocked)
+            t0 = time.perf_counter()
+            planner.compute_shortest_path()
+            return planner, planner.expanded - before, (time.perf_counter() - t0) * 1000.0
+
+        reps = []
+        for _ in range(repeats):
+            planner, e_rep, ms = dstar_replan()
+            reps.append(ms)
+        p_rep = planner.path()
+        (p_arep, e_arep), t_arep = timed(lambda: a_star(new_adj, x, y, robot, goal), repeats)
+        (p_drep, e_drep), t_drep = timed(lambda: dijkstra(new_adj, robot, goal), repeats)
+        return {
+            "robot_at": int(robot), "blocked": [int(b) for b in blocked], "driven": [int(m) for m in moved],
+            "D* Lite (repair)": {"length": path_length(p_rep, x, y), "expanded": e_rep,
+                                 "ms": float(np.mean(reps)), "path": p_rep},
+            "A* (from scratch)": {"length": path_length(p_arep, x, y), "expanded": e_arep, "ms": t_arep, "path": p_arep},
+            "Dijkstra (from scratch)": {"length": path_length(p_drep, x, y), "expanded": e_drep, "ms": t_drep,
+                                        "path": p_drep},
+        }
+
+    results["replanning"] = replan_case(large=True)
+    results["replanning_small"] = replan_case(large=False)
+
+    # --- coverage tour ------------------------------------------------------
+    # Every free waypoint is visited. Legs go around no-go zones; flying over one is
+    # allowed only when no detour exists (a pocket of waypoints walled in by no-go zones).
+    nodes = list(range(len(x)))
+    t0 = time.perf_counter()
+    dist, prev = all_pairs_shortest(graph["adj"], nodes)
+    must_fly_over = np.isinf(dist)
+    dist[must_fly_over] = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])[must_fly_over]
+    t_apsp = (time.perf_counter() - t0) * 1000.0
+    s_idx = nodes.index(start)
+    nn_order, t_nn = timed(lambda: solve_tsp_nearest_neighbor(dist, s_idx), 3)
+    opt_order, t_opt = timed(lambda: two_opt(nn_order, dist), 1)
+    rotation = graph["placement"]["rotation"]
+    bou_order, t_bou = timed(lambda: boustrophedon_order(nodes, x, y, rotation, s_idx), 3)
+    bou_opt, t_bou_opt = timed(lambda: improve_tour(bou_order, dist), 1)
+    nn_full, t_nn_full = timed(lambda: improve_tour(nn_order, dist), 1)
+    best_order = min((nn_full, bou_opt), key=lambda o: calculate_total_distance(o, dist))
+    best_route = expand_tour(best_order, nodes, prev)
+    nn_full_route = expand_tour(nn_full, nodes, prev)
+    bou_route = expand_tour(bou_order, nodes, prev)
+    bou_opt_route = expand_tour(bou_opt, nodes, prev)
+    nn_route = expand_tour(nn_order, nodes, prev)
+    opt_route = expand_tour(opt_order, nodes, prev)
+    lower_bound = len(nodes) * np.sqrt(3) * radius     # a closed tour needs one hex step per waypoint
+
+    # Test_13 approach for comparison: nearest neighbour on straight lines that ignore no-go zones
+    eu = np.hypot(x[nodes][:, None] - x[nodes][None, :], y[nodes][:, None] - y[nodes][None, :])
+    old_order = solve_tsp_nearest_neighbor(eu, s_idx)
+
+    # Drone allowed to fly over no-go zones: it only skips stopping there,
+    # so legs are straight lines between any two waypoints.
+    fly_nodes = list(range(len(x)))
+    fly_dist = np.hypot(x[:, None] - x[None, :], y[:, None] - y[None, :])
+    fs_idx = fly_nodes.index(start)
+    fly_nn = solve_tsp_nearest_neighbor(fly_dist, fs_idx)
+    fly_bou = boustrophedon_order(fly_nodes, x, y, graph["placement"]["rotation"], fs_idx)
+    fly_opt, t_fly = timed(lambda: min((improve_tour(fly_nn, fly_dist), improve_tour(fly_bou, fly_dist),
+                                        improve_tour(best_order, fly_dist)),
+                                       key=lambda o: calculate_total_distance(o, fly_dist)), 1)
+
+    # Battery: split into subzones that each fit one charge (both flight modes)
+    battery = battery_limit
+    # Base (take-off and charging point) = the waypoint with the smallest worst-case distance
+    base_idx = int(np.argmin(dist.max(axis=1)))
+    fly_base = nodes[base_idx]
+    avoid_flights = battery_subzones(dist, x[nodes], y[nodes], base_idx, battery)
+    fly_flights = battery_subzones(fly_dist, x, y, fly_base, battery)
+    split_flights = battery_split(best_order, dist, base_idx, battery)
+    for fl in split_flights:
+        fl["route"] = expand_tour(fl["order"], nodes, prev)
+        fl["stops"] = [nodes[i] for i in fl["order"]]
+    for fl in avoid_flights:
+        fl["route"] = expand_tour(fl["order"], nodes, prev)
+        fl["stops"] = [nodes[i] for i in fl["order"]]
+    for fl in fly_flights:
+        fl["stops"] = fl["order"]
+
+    def overflights(order):
+        return int(sum(must_fly_over[a, b] for a, b in zip(order, order[1:] + order[:1])))
+
+    results["coverage"] = {
+        "waypoints": len(nodes), "pockets_needing_overflight": int(len(x) - len(comp)),
+        "overflights_in_best_tour": overflights(best_order),
+        "lower_bound": float(lower_bound),
+        "all_pairs_ms": t_apsp,
+        "Nearest neighbour": {"length": calculate_total_distance(nn_order, dist), "ms": t_nn,
+                              "revisits": len(nn_route) - 1 - len(nodes), "route": nn_route},
+        "NN + 2-opt": {"length": calculate_total_distance(opt_order, dist), "ms": t_opt,
+                       "revisits": len(opt_route) - 1 - len(nodes), "route": opt_route},
+        "Boustrophedon (lawnmower)": {"length": calculate_total_distance(bou_order, dist), "ms": t_bou,
+                                      "revisits": len(bou_route) - 1 - len(nodes), "route": bou_route},
+        "NN + 2-opt + Or-opt": {"length": calculate_total_distance(nn_full, dist), "ms": t_nn_full,
+                                "revisits": len(nn_full_route) - 1 - len(nodes), "route": nn_full_route},
+        "Boustrophedon + 2-opt + Or-opt": {"length": calculate_total_distance(bou_opt, dist), "ms": t_bou_opt,
+                                           "revisits": len(bou_opt_route) - 1 - len(nodes), "route": bou_opt_route},
+        "best": {"length": calculate_total_distance(best_order, dist),
+                 "revisits": len(best_route) - 1 - len(nodes), "route": best_route,
+                 "hexagons_per_100": 100 * len(nodes) / calculate_total_distance(best_order, dist)},
+        "Fly over no-go (best)": {"length": calculate_total_distance(fly_opt, fly_dist),
+                                        "nn_length": calculate_total_distance(fly_nn, fly_dist),
+                                        "ms": t_fly, "stops": fly_opt},
+        "battery_limit": battery, "base": int(nodes[base_idx]),
+        "out_of_range_go_around": int((2 * dist[base_idx] > battery).sum()),
+        "Battery subzones (go around no-go)": avoid_flights,
+        "Battery: one tour split at recharges": split_flights,
+        "Battery subzones (fly over no-go)": fly_flights,
+        "Old (straight lines, Test_13 style)": {
+            "length_if_flown_straight": calculate_total_distance(old_order, eu),
+            "legs_crossing_no_go": straight_legs_crossing_nogo(old_order, nodes, x, y, mask),
+            "order": [nodes[i] for i in old_order]},
+    }
+
+    data = {
+        "results": results,
+        "nodes": {"x": x.tolist(), "y": y.tolist()},
+        "cells": {"x": graph["all_x"].tolist(), "y": graph["all_y"].tolist(),
+                  "nogo": graph["all_nogo"].astype(int).tolist()},
+        "edges": [[u, v] for u in range(len(adj)) for v in adj[u] if u < v],
+        "fence": {"x": fence_x.tolist(), "y": fence_y.tolist()},
+        "params": {"radius": radius, "field_size": field_size, "rotation": graph["placement"]["rotation"]},
+    }
+    bg = baseline["graph"]
+    b_start = min(baseline["comp"], key=lambda n: (bg["y"][n], bg["x"][n]))
+    b_tour = coverage_tour(baseline["adj"], baseline["comp"], b_start)
+    # Old method on the old placement: nearest neighbour on straight lines, no-go zones ignored
+    bnodes = baseline["comp"]
+    bx, by = bg["x"][bnodes], bg["y"][bnodes]
+    beu = np.hypot(bx[:, None] - bx[None, :], by[:, None] - by[None, :])
+    b_old = solve_tsp_nearest_neighbor(beu, bnodes.index(b_start))
+    old_crossing = []
+    for i, j in zip(b_old, b_old[1:] + b_old[:1]):
+        p_, q_ = bnodes[i], bnodes[j]
+        old_crossing.append(bool(segment_crosses_mask(mask, bg["x"][p_], bg["y"][p_], bg["x"][q_], bg["y"][q_])))
+    results["placement"]["baseline"]["old_method_length"] = calculate_total_distance(b_old, beu)
+    results["placement"]["baseline"]["old_method_legs_crossing_no_go"] = int(sum(old_crossing))
+    data["baseline"] = {
+        "old_order": [bnodes[i] for i in b_old], "old_crossing": old_crossing,
+        "nodes": {"x": bg["x"].tolist(), "y": bg["y"].tolist()},
+        "cells": {"x": bg["all_x"].tolist(), "y": bg["all_y"].tolist(), "nogo": bg["all_nogo"].astype(int).tolist()},
+        "connected": baseline["comp"], "route": b_tour["route"], "start": int(b_start),
+        "tour_length": b_tour["length"],
+        "rotation": 0.0,
+    }
+    with open(out_json, "w") as f:
+        json.dump(data, f, default=int)
+    return data, img, mask, water, steep
+
+
+def print_report(data):
+    r = data["results"]
+    f = r["field"]
+    b, o = r["placement"]["baseline"], r["placement"]["optimized"]
+    print(f"Grid placement search ({r['placement']['search_seconds']:.1f} s)")
+    for m, v in r["placement"]["searches"].items():
+        print(f"  {m:<12} best {v['best_count']} hexagons, found after {v['found_at']} of {v['evaluations']} placements")
+    print(f"  Test_13 placement: {b['hexagons_in_one_path']} hexagons in one path, tour {b['tour_length']:.1f}, "
+          f"{b['hexagons_per_100']:.1f} hexagons per 100 units")
+    print(f"  optimized        : {o['hexagons_in_one_path']} hexagons in one path, tour {o['tour_length']:.1f}, "
+          f"{o['hexagons_per_100']:.1f} hexagons per 100 units "
+          f"(shift {o['shift_x']:.2f}, {o['shift_y']:.2f}, twist +{o['rotation']:.1f} deg)\n")
+    print(f"Waypoints in fence: {f['waypoints_in_fence']} | no-go: {f['no_go_waypoints']} | "
+          f"free: {f['free_waypoints']} (connected: {f['free_waypoints_connected']}) | edges: {f['edges']}")
+    print("\nStart to goal (straight line %.1f)" % r["point_to_point"]["straight_line"])
+    print(f"{'method':<26}{'length':>9}{'expanded':>10}{'ms':>9}")
+    for name in ("Dijkstra", "A*", "D* Lite", "BFS", "Greedy best-first"):
+        m = r["point_to_point"][name]
+        print(f"{name:<26}{m['length']:>9.2f}{m['expanded']:>10}{m['ms']:>9.3f}")
+    for key, label in (("replanning_small", "one hexagon"), ("replanning", "seven hexagons")):
+        print(f"\nReplanning after a new no-go zone appears ({label})")
+        for name in ("D* Lite (repair)", "A* (from scratch)", "Dijkstra (from scratch)"):
+            m = r[key][name]
+            print(f"{name:<26}{m['length']:>9.2f}{m['expanded']:>10}{m['ms']:>9.3f}")
+    c = r["coverage"]
+    print(f"\nCoverage tour over {c['waypoints']} waypoints (lower bound {c['lower_bound']:.1f})")
+    for name in ("Nearest neighbour", "NN + 2-opt", "NN + 2-opt + Or-opt",
+                 "Boustrophedon (lawnmower)", "Boustrophedon + 2-opt + Or-opt"):
+        m = c[name]
+        print(f"{name:<32}{m['length']:>9.2f}  revisits {m['revisits']:>3}  {m['ms']:.1f} ms")
+    fo = c["Fly over no-go (best)"]
+    print(f"{'Fly over no-go (best)':<26}{fo['length']:>9.2f}  (drone only skips stopping on no-go)")
+    for name in ("Battery subzones (go around no-go)", "Battery subzones (fly over no-go)",
+                 "Battery: one tour split at recharges"):
+        fl = c[name]
+        print(f"{name} ({c['battery_limit']:.0f} per charge): {len(fl)} flights, total "
+              f"{sum(f['length'] for f in fl):.0f}: " + ", ".join(f"{f['waypoints']} stops/{f['length']:.0f}" for f in fl))
+    old = c["Old (straight lines, Test_13 style)"]
+    print(f"Old straight-line tour: {old['legs_crossing_no_go']} legs cross a no-go zone")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--mask", help="segmentation mask image (white = no-go)")
+    parser.add_argument("--out", default="results.json")
+    parser.add_argument("--no-optimize", action="store_true", help="keep the Test_13 grid placement")
+    parser.add_argument("--battery", type=float, default=180.0, help="flight length one charge allows")
+    args = parser.parse_args()
+    data, *_ = run(args.mask, args.out, optimize=not args.no_optimize, battery_limit=args.battery)
+    print_report(data)
