@@ -16,6 +16,7 @@ import matplotlib
 if "--show" not in os.sys.argv:
     matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 from matplotlib.patches import Polygon
 
 import hex_path_planning as hp
@@ -217,6 +218,82 @@ def plot_comparison(data, path="comparison.png"):
     return fig
 
 
+def plot_soft(data, path="soft_no_go.png"):
+    """Risk map with the A* routes for each lambda, and the distance / risk trade-off."""
+    r = data["results"]
+    if "risk" not in r:
+        return None
+    nodes, cells, fence, rot = data["nodes"], data["cells"], data["fence"], data["params"]["rotation"]
+    lams = r["risk"]["lambdas"]
+    fig, axes = plt.subplots(1, 2, figsize=(16, 7.5))
+    ax = axes[0]
+    ax.imshow(data["risk_grid"], extent=[0, hp.field_size, 0, hp.field_size], cmap="Greens", vmin=0, vmax=1, alpha=0.8)
+    for x, y, nogo in zip(cells["x"], cells["y"], cells["nogo"]):
+        vx, vy = hp.hexagon_vertices(x, y, 0.98, rot)
+        ax.add_patch(Polygon(list(zip(vx, vy)), closed=True, facecolor="#8a8a8a" if nogo else "none",
+                             edgecolor="#c8c8c8", linewidth=0.5))
+    ax.plot(list(fence["x"]) + [fence["x"][0]], list(fence["y"]) + [fence["y"][0]], "k-", linewidth=1.5)
+    cols = {"0": "#e63946", "1": "#f4a261", "3": "#2a9d8f", "10": "#1d3557"}
+    for lam, m in lams.items():
+        draw_path(ax, nodes, m["path"], cols.get(lam, "k"), 3, label=f"lambda {lam}: {m['length']:.1f} long, risk {m['exposure']:.1f}")
+    s, g = r["field"]["start"], r["field"]["goal"]
+    ax.plot(nodes["x"][s], nodes["y"][s], "o", color="#00aa00", markersize=9)
+    ax.plot(nodes["x"][g], nodes["y"][g], "ko", markersize=9)
+    ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
+    ax.set_xlim(0, hp.field_size); ax.set_ylim(0, hp.field_size)
+    ax.legend(loc="lower right", fontsize=9)
+    ax.set_title("Soft no-go cost (green = risk), grey = hard no-go")
+
+    ax = axes[1]
+    xs = [m["length"] for m in lams.values()]
+    ys = [m["exposure"] for m in lams.values()]
+    ax.plot(xs, ys, "-o", color="#1d3557")
+    for lam, m in lams.items():
+        ax.annotate(f"lambda {lam}", (m["length"], m["exposure"]), textcoords="offset points", xytext=(6, 6))
+    ax.set_xlabel("route length")
+    ax.set_ylabel("risk exposure (sum of length x risk)")
+    ax.set_title("Trade-off: a little more distance buys a lot less risk")
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    return fig
+
+
+def plot_energy(data, path="energy_turns.png"):
+    """Energy = length + beta x turning, before and after energy-aware 2-opt."""
+    r = data["results"]
+    en = r["energy"]
+    names = [k for k in en if k != "beta"]
+    nodes, cells, fence, rot = data["nodes"], data["cells"], data["fence"], data["params"]["rotation"]
+    fig, axes = plt.subplots(1, 3, figsize=(21, 7))
+    short = {"Shortest path (NN + 2-opt + Or-opt)": "shortest path", "Lawnmower + 2-opt + Or-opt": "lawnmower+2opt+Or",
+             "Lawnmower rows": "lawnmower rows"}
+    for j, (key, title) in enumerate((("energy", "Energy (length + turning cost)"), ("turning_deg", "Total turning (degrees)"))):
+        ax = axes[j]
+        b0 = [en[n]["before"][key] for n in names]
+        b1 = [en[n]["energy 2-opt"][key] for n in names]
+        idx = np.arange(len(names))
+        ax.bar(idx - 0.2, b0, 0.4, color="#bbbbbb", label="before")
+        ax.bar(idx + 0.2, b1, 0.4, color="#2a9d8f", label="after energy 2-opt")
+        for i in idx:
+            ax.text(i - 0.2, b0[i], f"{b0[i]:.0f}", ha="center", va="bottom", fontsize=9)
+            ax.text(i + 0.2, b1[i], f"{b1[i]:.0f}", ha="center", va="bottom", fontsize=9)
+        ax.set_xticks(idx)
+        ax.set_xticklabels([short.get(n, n) for n in names])
+        ax.set_title(title)
+        ax.legend(fontsize=9)
+    best = min(names, key=lambda n: en[n]["energy 2-opt"]["energy"])
+    ax = axes[2]
+    draw_grid(ax, cells, rot, fence)
+    b = en[best]["energy 2-opt"]
+    draw_path(ax, nodes, b["route"], "#2a9d8f", 2)
+    ax.plot(nodes["x"], nodes["y"], "k.", markersize=3)
+    ax.set_title(f"Lowest energy: {short.get(best, best)} + energy 2-opt\n"
+                 f"length {b['length']:.1f}, turning {b['turning_deg']:.0f} deg, {b['turns']} turns")
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    return fig
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--show", action="store_true")
@@ -230,5 +307,7 @@ if __name__ == "__main__":
     hp.field_size = data["params"]["field_size"]
     plot_routes(data, args.prefix + "routes.png")
     plot_comparison(data, args.prefix + "comparison.png")
+    plot_soft(data, args.prefix + "soft_no_go.png")
+    plot_energy(data, args.prefix + "energy_turns.png")
     if args.show:
         plt.show()

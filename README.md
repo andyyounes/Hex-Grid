@@ -1,6 +1,211 @@
-# Hex-Grid
+# Hex-Grid: hexagon path planning for agricultural drones
 
-Hexagon grid research for agricultural drones: fitting the most waypoints inside a fence, and planning paths that avoid no-go zones.
+A field is covered by a hexagon grid. The centre of every hexagon is a waypoint where the
+drone stops. No-go zones (lakes, steep terrain, anything the segmentation marks) remove the
+hexagons they cover. On what is left, this project answers:
 
-- Earlier experiments: `test_3_anim(works).py`, `test_7.1_anim.py`, `Test_7.2_ga.py`, `test_12(works).py`, `Test_13(TSP).py`
-- Finished path planning study (grid placement search, Dijkstra / A* / D* Lite, coverage TSP, battery subzones): [path-planning/](path-planning/README.md)
+1. **Grid placement:** how should the grid be shifted and twisted so the most hexagons fit in one path, including along the fence edge?
+2. **Start to goal:** which planner finds the route around no-go zones with the least work? (Dijkstra, A\*, D\* Lite, BFS, greedy best-first)
+3. **Replanning:** what happens when a new no-go zone appears mid-flight?
+4. **Coverage:** what is the shortest single path that stops at every free hexagon? (TSP heuristics)
+5. **Battery:** how should the field be split into flights when one charge is not enough?
+6. **Soft no-go costs:** how much distance should the drone spend to stay away from risky (but passable) ground?
+7. **Energy and turns:** which coverage path uses the least energy once every turn costs battery?
+
+## Cases
+
+Each case has its own folder with its results, charts and a short README.
+
+| Folder | What it tries |
+|---|---|
+| [`cases/01_test_field`](cases/01_test_field) | every planner on a generated test field (lake, ridge, custom fence) |
+| [`cases/02_real_field`](cases/02_real_field) | every planner on a real field, read from my segmentation heatmap of a drone photo |
+| [`cases/03_soft_no_go`](cases/03_soft_no_go) | risk-weighted routes: distance against risk, on both fields |
+| [`cases/04_energy_turns`](cases/04_energy_turns) | coverage paths optimized for energy (length + turning), on both fields |
+
+![Test field routes](cases/01_test_field/routes.png)
+
+## Run
+
+```bash
+pip install numpy pillow matplotlib
+python run_cases.py                 # runs all four cases into cases/
+python hex_path_planning.py         # test field only, numbers printed as tables
+python plot_results.py --show       # charts for results.json in matplotlib windows
+```
+
+Options for `hex_path_planning.py`:
+
+| Option | What it does |
+|---|---|
+| `--heatmap heatmap.jpg` | segmentation heatmap over a drone photo: red, orange and yellow = no-go, dark border = outside the photo |
+| `--mask my_mask.png` | a plain no-go mask instead (white = no-go) |
+| `--field-size 80` | field width in units (the hexagon radius is 2) |
+| `--battery 180` | flight length one charge allows |
+| `--turn-cost 2` | energy of turning one radian, in distance units |
+| `--budget 250` | grid placements each search method may try |
+| `--no-optimize` | keep the original grid placement |
+
+`cases/01_test_field/index.html` opens in any browser: toggle each route, and tap a hexagon to plan A\* to it.
+
+## How it works
+
+**Grid.** Honeycomb centres as in my earlier `Test_13`, twisted by the hexagon and grid twist angles (60 + 60 degrees), then moved over the field. Hexagons whose centre lies inside the fence are waypoints.
+
+**No-go zones.** Test field: water is segmented by colour (blue clearly above red and green) and steep terrain is where the slope of the elevation map is above 0.35. Real field: red, orange and yellow in the heatmap are no-go (the old hexagon lines drawn on it are removed first). A hexagon is no-go if 30% or more of it is no-go, and an edge between two neighbouring hexagons is removed if the line between their centres crosses a no-go pixel.
+
+**Graph.** Free hexagon centres are nodes. Neighbouring hexagons (centres $\sqrt{3}\,r$ apart) are joined by an edge.
+
+**Flying over no-go zones.** The drone goes around them. It flies over one only when there is no other way, which is when a pocket of hexagons is walled in. A run where flying over is always allowed is included for comparison.
+
+## The math
+
+**Hexagon grid.** With hexagon radius $r$, column $j$ and row $i$:
+
+$$x_{ij} = 1.5\,r\,j, \qquad y_{ij} = \sqrt{3}\,r\,i + (j \bmod 2)\,\frac{\sqrt{3}}{2}\,r$$
+
+then every centre is twisted by $\theta = \theta_{hex} + \theta_{grid} + \phi$ and shifted by $(s_x, s_y)$:
+
+$$\begin{pmatrix} x' \\ y' \end{pmatrix} = \begin{pmatrix} \cos\theta & -\sin\theta \\ \sin\theta & \cos\theta \end{pmatrix} \begin{pmatrix} x \\ y \end{pmatrix} + \begin{pmatrix} s_x \\ s_y \end{pmatrix}$$
+
+**Grid placement.** The lattice repeats after one period and after a 60 degree twist, so the search space is
+
+$$(u, v) \in [0, 1)^2, \quad \phi \in [0^\circ, 60^\circ), \qquad (s_x, s_y) = R(\theta)\,(1.5\,r\,u,\ \sqrt{3}\,r\,v)$$
+
+$$\max_{u, v, \phi} \; N(u, v, \phi) = \big|\,\text{largest connected set of free hexagons inside the fence}\,\big|$$
+
+Among placements with the most hexagons, those within 2 percentage points of the best border coverage are kept, and the one with the shortest coverage path wins.
+
+**Edge coverage.** Every point belongs to the hexagon of its nearest grid centre $c(p)$. With $F$ the free area inside the fence and $W$ the waypoints the drone stops at:
+
+$$\text{coverage} = \frac{\big|\{p \in F : c(p) \in W\}\big|}{|F|}$$
+
+The border coverage is the same ratio for the strip of $F$ within one hexagon radius of the fence.
+
+**No-go hexagons.** For a hexagon $h$ with sample points $S_h$ and mask $M$ (1 = no-go): $\ \text{no-go}(h) \iff \frac{1}{|S_h|} \sum_{p \in S_h} M(p) \ge 0.3$.
+
+**Shortest route.** Edge weight $w(a,b) = \lVert p_a - p_b \rVert$. Dijkstra relaxes $g(v) \leftarrow \min\big(g(v),\ g(u) + w(u, v)\big)$ and opens nodes in order of $g$. A\* opens them in order of
+
+$$f(n) = g(n) + h(n), \qquad h(n) = \lVert p_n - p_{goal} \rVert$$
+
+$h$ never overestimates, so A\* still returns the shortest route. Greedy best-first uses $f(n) = h(n)$ only.
+
+**D\* Lite.** Searches from the goal, keeping $g(s)$ and the lookahead $rhs(s) = \min_{s'} \big(c(s, s') + g(s')\big)$, and opens nodes in order of
+
+$$k(s) = \big[\min(g(s), rhs(s)) + h(s_{start}, s) + k_m,\ \ \min(g(s), rhs(s))\big]$$
+
+When a new no-go zone sets some $c(s, s') = \infty$, only nodes with $g \ne rhs$ are opened again.
+
+**Coverage path (TSP).** With $D_{ab}$ the shortest-route distance between waypoints (around no-go zones), find the closed order $\pi$ of all $n$ free waypoints that minimises
+
+$$L(\pi) = \sum_{k=1}^{n} D_{\pi_k \pi_{k+1}}, \qquad \pi_{n+1} = \pi_1, \qquad L(\pi) \ \ge\ n\,\sqrt{3}\,r$$
+
+A path that reaches the bound is optimal. 2-opt reverses $\pi_i \dots \pi_k$ when $\Delta = D_{\pi_{i-1}\pi_k} + D_{\pi_i\pi_{k+1}} - D_{\pi_{i-1}\pi_i} - D_{\pi_k\pi_{k+1}} < 0$, and Or-opt moves a chain of 1 to 3 waypoints to where it adds the least length.
+
+**Battery.** With base $b$ and range $B$, every flight $f_1 \dots f_m$ must satisfy $D_{b f_1} + \sum_{k} D_{f_k f_{k+1}} + D_{f_m b} \le B$. Splitting one tour into flights is solved by dynamic programming over cut points, minimising (flights, distance):
+
+$$C(j) = \min_{i \le j,\ \text{flight}(i..j) \le B} \Big( C(i-1) + \text{flight}(i..j) \Big)$$
+
+The base is the hexagon with the smallest worst-case distance: $b = \arg\min_a \max_c D_{ac}$.
+
+**Soft no-go cost.** With risk $\rho(p) \in [0, 1]$ (heatmap colour between cyan and yellow on the real field, slope below the hard limit on the test field), an edge costs
+
+$$w_\lambda(a, b) = \lVert p_a - p_b \rVert \,\big(1 + \lambda\,\bar\rho_{ab}\big), \qquad \text{exposure}(P) = \sum_{(a,b) \in P} \lVert p_a - p_b \rVert\,\bar\rho_{ab}$$
+
+where $\bar\rho_{ab}$ is the mean risk along the edge. Since $w_\lambda \ge w$, the straight-line heuristic keeps A\* exact. $\lambda = 0$ is plain shortest distance.
+
+**Energy and turns.** With $\theta_k$ the heading change at stop $k$ (0 = straight on, $\pi$ = U-turn) and $\beta$ the energy of turning one radian:
+
+$$E(\pi) = L(\pi) + \beta \sum_{k=1}^{n} \theta_k$$
+
+The stopping cost is the same for every path, so it drops out. Reversing a segment in 2-opt flips both headings inside it, so only the turns at its two ends change:
+
+$$\Delta E = \Delta L + \beta\,\big(\theta'_{i-1} + \theta'_{i} + \theta'_{k} + \theta'_{k+1} - \theta_{i-1} - \theta_{i} - \theta_{k} - \theta_{k+1}\big)$$
+
+Headings use the straight line between consecutive stops.
+
+## Which algorithm to use
+
+| Problem | Pick | Why |
+|---|---|---|
+| Grid placement | grid search | reached the best count first on both fields (136 and 404) |
+| Start to goal | A\* | same shortest route as Dijkstra with less than half of its work |
+| Replanning | D\* Lite | on the real field its repair opened 5 to 7 hexagons, against 67 to 84 for A\* from scratch |
+| Shortest coverage path | 2-opt + Or-opt from both nearest neighbour and lawnmower rows, keep the shorter | optimal on the test field, within 5% of the lower bound on the real field |
+| Lowest-energy coverage path | energy-aware 2-opt | 19 to 22% less energy than the shortest path |
+| Risky ground | A\* with $\lambda \approx 3$ | on the test field, 6% more distance for 32% less risk |
+| Battery | sweep subzones | fewest charges on both fields |
+
+## Results at a glance
+
+| | Test field | Real field |
+|---|---|---|
+| Free hexagons | 136 of 173 | 405 of 466 |
+| Hexagons in one path: original → optimized grid | 130 → **136** | 403 → **404** |
+| Border strip covered: original → optimized | 77.0% → 86.0% | 74.3% → 69.3% |
+| Start to goal, opened by A\* / Dijkstra | 33 / 123 | 164 / 400 |
+| Replanning, D\* Lite repair / A\* redo (1 and 7 new no-go hexagons) | 30 / 22 and 78 / 59 | 5 / 84 and 7 / 67 |
+| Shortest coverage path (lower bound) | **471.1** (471.1), optimal | **1465.3** (1403.0) |
+| Old `Test_13` method | 609.6, 4 legs over no-go zones | 1765.5, 42 legs over no-go zones |
+| Lowest-energy path: energy, length, turning | 647.1, 550.8, 2760° | 2033.1, 1590.0, 12692° |
+| Shortest path for comparison: energy, length, turning | 831.4, 471.1, 10320° | 2523.1, 1467.6, 30240° |
+| Battery flights (sweep, going around) | 3 (limit 180) | 7 (limit 250) |
+
+Details and charts are in each case folder.
+
+## What was fixed from the earlier code
+
+- `distance_between_points` used `*2` instead of `**2`, so nearest neighbour picked the wrong waypoints.
+- The tour was planned on `rotated_center_x` (one twist) but the grid was drawn with `grid_center_x` (two twists).
+- The tour ignored no-go zones and flew straight over them, and the plotted tour dropped its last waypoint.
+- `analyze_grid` reported the last counted waypoint as the "optimal placement".
+- `Circle.contains_point` compares screen coordinates, so the no-go check was wrong once the circle was on the axes.
+- `linear_sum_assignment` (in Hexagon-Image-Segmentation) is not a TSP solver: with zero distances on the diagonal it returns the waypoints in their original order.
+- The genetic algorithm parameters were defined but never used. The GA now runs as one of the placement searches.
+
+Removed from this repo because they no longer run correctly (they stay in the git history):
+
+| File | Problem |
+|---|---|
+| `Test_13(TSP).py` | broken distance formula gives NaN distances; replaced by `hex_path_planning.py` |
+| `test_7.1_anim.py` | stops with `NameError: optimal_placement1` |
+| `Test_7.2_ga.py` | imports `shapely.ops.cascaded_union`, which Shapely 2 removed, and builds a `Point` from two coordinate lists |
+
+`test_3_anim(works).py` and `test_12(works).py` still run and are kept as the earlier fence-fitting experiments.
+
+## Next steps
+
+- Wind: legs cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in Alyassi et al.).
+- An exact solver (integer linear programming) on small fields, to measure how far the heuristics are from optimal.
+- Hexagon size from the camera footprint (flight height and field of view).
+- Several drones sharing a few charging pads, a scheduling problem (see DClEVerNet for a learning-based approach).
+- Fly the chosen routes in a simulator (Gazebo with ArduPilot SITL).
+
+## References
+
+- E. W. Dijkstra, "A note on two problems in connexion with graphs," *Numerische Mathematik*, vol. 1, pp. 269–271, 1959.
+- P. E. Hart, N. J. Nilsson and B. Raphael, "A formal basis for the heuristic determination of minimum cost paths," *IEEE Transactions on Systems Science and Cybernetics*, vol. 4, no. 2, pp. 100–107, 1968. (A\*)
+- A. Stentz, "Optimal and efficient path planning for partially-known environments," *IEEE ICRA*, 1994. (D\*)
+- S. Koenig and M. Likhachev, "D\* Lite," *AAAI Conference on Artificial Intelligence*, pp. 476–483, 2002.
+- G. A. Croes, "A method for solving traveling-salesman problems," *Operations Research*, vol. 6, no. 6, pp. 791–812, 1958. (2-opt)
+- I. Or, "Traveling salesman-type combinatorial problems and their relation to the logistics of regional blood banking," PhD thesis, Northwestern University, 1976. (Or-opt)
+- H. Choset, "Coverage of known spaces: the boustrophedon cellular decomposition," *Autonomous Robots*, vol. 9, pp. 247–253, 2000. (lawnmower paths)
+- B. E. Gillett and L. R. Miller, "A heuristic algorithm for the vehicle-dispatch problem," *Operations Research*, vol. 22, no. 2, pp. 340–349, 1974. (sweep)
+- J. E. Beasley, "Route first—cluster second methods for vehicle routing," *Omega*, vol. 11, no. 4, pp. 403–408, 1983. (splitting one tour into flights)
+- R. Alyassi, M. Khonji, A. Karapetyan, S. C.-K. Chau, K. Elbassioni and C.-M. Tseng, "Autonomous recharging and flight mission planning for battery-operated autonomous drones," *IEEE Transactions on Automation Science and Engineering*, vol. 20, no. 2, 2023. doi:10.1109/TASE.2022.3175565
+- B. Alshehhi, A. Karapetyan, K. Elbassioni, S. C.-K. Chau and M. Khonji, "DClEVerNet: deep combinatorial learning for efficient EV charging scheduling in large-scale networked facilities," *ACM e-Energy '23*, 2023. doi:10.1145/3575813.3595205
+- C. Di Franco and G. Buttazzo, "Energy-aware coverage path planning of UAVs," *IEEE International Conference on Autonomous Robot Systems and Competitions (ICARSC)*, pp. 111–117, 2015. (turns cost UAV energy)
+- S. Bochkarev and S. L. Smith, "On minimizing turns in robot coverage path planning," *IEEE International Conference on Automation Science and Engineering (CASE)*, 2016.
+- J. H. Holland, *Adaptation in Natural and Artificial Systems*, University of Michigan Press, 1975. (genetic algorithms)
+- N. Metropolis and S. Ulam, "The Monte Carlo method," *Journal of the American Statistical Association*, vol. 44, no. 247, pp. 335–341, 1949.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `hex_path_planning.py` | grid, segmentation, graph, all planners, placement search, battery, soft costs, energy |
+| `plot_results.py` | matplotlib charts |
+| `make_visuals.py` | interactive page `index.html` |
+| `run_cases.py` | runs all four cases into `cases/` |
+| `test_3_anim(works).py`, `test_12(works).py` | earlier fence-fitting experiments |
+| `Problem Statement.docx`, `Hexagon Grid.docx` | the original problem statement and notes |

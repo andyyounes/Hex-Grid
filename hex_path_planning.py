@@ -256,6 +256,63 @@ def mask_from_heatmap(path, red_hue=75, min_saturation=0.38, min_value=0.3, clea
     return to_n(sq_nogo), to_n(sq_valid)
 
 
+def risk_from_heatmap(path, hard_hue=75, free_hue=200):
+    """
+    Soft no-go cost from the heatmap: 0 for blue, rising through cyan and green to 1 at
+    the yellow edge (which is already a hard no-go). Weighted by colour strength, so a
+    faint overlay counts less. Same padding and size as mask_from_heatmap.
+    """
+    img = remove_overlay_lines(Image.open(path))
+    hsv = np.array(img.convert("HSV")).astype(float) / 255.0
+    hue, sat = hsv[..., 0] * 360, hsv[..., 1]
+    risk = np.clip((free_hue - hue) / (free_hue - hard_hue), 0, 1) * np.clip(sat / 0.5, 0, 1)
+    risk[hue > free_hue] = 0.0
+    h, w = risk.shape
+    side = max(h, w)
+    sq = np.zeros((side, side))
+    sq[:h, :w] = risk
+    n = field_size * pixels_per_unit
+    return np.array(Image.fromarray((sq * 255).astype(np.uint8)).resize((n, n), Image.BILINEAR)) / 255.0
+
+
+def risk_from_slope(elevation, water):
+    """Soft cost for the test field: gentle slopes below the hard limit still cost something."""
+    gy, gx = np.gradient(elevation, 1.0 / pixels_per_unit)
+    risk = np.clip(np.hypot(gx, gy) / max_slope, 0, 1)
+    risk[water] = 1.0
+    return risk
+
+
+def risk_value(risk, x, y):
+    n = risk.shape[0]
+    col = np.clip((np.asarray(x) * pixels_per_unit).astype(int), 0, n - 1)
+    row = np.clip(((field_size - np.asarray(y)) * pixels_per_unit).astype(int), 0, n - 1)
+    return risk[row, col]
+
+
+def edge_risk(risk, x1, y1, x2, y2, steps=15):
+    t = np.linspace(0, 1, steps)
+    return float(risk_value(risk, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t).mean())
+
+
+def risk_weighted(adj, x, y, risk, lam):
+    """Edge cost d * (1 + lambda * mean risk along the edge)."""
+    out = []
+    for u, nbrs in enumerate(adj):
+        out.append({v: w * (1 + lam * edge_risk(risk, x[u], y[u], x[v], y[v])) for v, w in nbrs.items()})
+    return out
+
+
+def route_exposure(path, x, y, risk):
+    """Risk exposure: sum over legs of length x mean risk, and the worst risk met."""
+    exp, worst = 0.0, 0.0
+    for a, b in zip(path, path[1:]):
+        r = edge_risk(risk, x[a], y[a], x[b], y[b])
+        exp += distance_between_points(x[a], y[a], x[b], y[b]) * r
+        worst = max(worst, r)
+    return float(exp), float(worst)
+
+
 def fence_from_valid(valid, samples=4000, seed=0):
     """Convex hull (Andrew's monotone chain) of the photo footprint, in field coordinates."""
     rows, cols = np.nonzero(valid)
@@ -776,6 +833,59 @@ def improve_tour(order, dist):
         best = length
 
 
+def turn_angle(ax, ay, bx, by, cx, cy):
+    """Heading change at b when flying a -> b -> c, in radians (0 = straight on, pi = U-turn)."""
+    v1x, v1y, v2x, v2y = bx - ax, by - ay, cx - bx, cy - by
+    n1, n2 = np.hypot(v1x, v1y), np.hypot(v2x, v2y)
+    if n1 == 0 or n2 == 0:
+        return 0.0
+    return float(np.arccos(np.clip((v1x * v2x + v1y * v2y) / (n1 * n2), -1, 1)))
+
+
+def tour_turns(order, px, py):
+    n = len(order)
+    return [turn_angle(px[order[k - 1]], py[order[k - 1]], px[order[k]], py[order[k]],
+                       px[order[(k + 1) % n]], py[order[(k + 1) % n]]) for k in range(n)]
+
+
+def tour_energy(order, dist, px, py, beta):
+    """E = path length + beta * total turning (radians). Stop costs are the same for every tour."""
+    turns = tour_turns(order, px, py)
+    return calculate_total_distance(order, dist) + beta * sum(turns), turns
+
+
+def energy_two_opt(order, dist, px, py, beta, max_rounds=40):
+    """
+    2-opt on the energy E. Reversing order[i..k] keeps every turn inside the segment
+    (both headings flip), so only the turns at i-1, i, k and k+1 change.
+    """
+    order = list(order)
+    n = len(order)
+
+    def turn_at(o, p):
+        a, b, c = o[(p - 1) % n], o[p % n], o[(p + 1) % n]
+        return turn_angle(px[a], py[a], px[b], py[b], px[c], py[c])
+
+    for _ in range(max_rounds):
+        improved = False
+        for i in range(1, n - 2):
+            for k in range(i + 1, n - 1):
+                a, b, c, d = order[i - 1], order[i], order[k], order[k + 1]
+                d_len = dist[a, c] + dist[b, d] - dist[a, b] - dist[c, d]
+                if d_len > beta * 2 * np.pi:          # cannot pay off even with the best turns
+                    continue
+                spots = {(i - 1) % n, i, k, (k + 1) % n}
+                before = sum(turn_at(order, q) for q in spots)
+                new = order[:i] + order[i:k + 1][::-1] + order[k + 1:]
+                after = sum(turn_at(new, q) for q in spots)
+                if d_len + beta * (after - before) < -1e-9:
+                    order = new
+                    improved = True
+        if not improved:
+            break
+    return order
+
+
 def expand_tour(order, nodes, prev):
     """Turns the waypoint order into the real route along graph edges (around no-go zones)."""
     route = [nodes[order[0]]]
@@ -977,11 +1087,13 @@ def timed(fn, repeats):
 
 
 def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, battery_limit=180.0,
-        heatmap_path=None, budget=250):
+        heatmap_path=None, budget=250, turn_cost=2.0):
     img, elevation = make_synthetic_field()
     fence_x, fence_y = make_fence()
+    risk = None
     if heatmap_path:
         no_go, valid = mask_from_heatmap(heatmap_path, clean_path=str(out_json).replace(".json", "_clean.png"))
+        risk = risk_from_heatmap(heatmap_path)
         mask = no_go | ~valid                       # outside the photo counts as no-go
         fence_x, fence_y = fence_from_valid(valid)
         water = steep = None
@@ -990,6 +1102,7 @@ def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, batt
         water = steep = None
     else:
         mask, water, steep = segment_no_go(img, elevation)
+        risk = risk_from_slope(elevation, water)
 
     # Baseline = the Test_13 placement (no shift, no extra twist)
     baseline = evaluate_placement(mask, fence_x, fence_y, 0.0, 0.0, 0.0)
@@ -1195,6 +1308,39 @@ def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, batt
             "order": [nodes[i] for i in old_order]},
     }
 
+    # --- soft no-go costs: trade distance against risk ----------------------
+    if risk is not None:
+        results["risk"] = {"lambdas": {}}
+        for lam in (0, 1, 3, 10):
+            wadj = risk_weighted(adj, x, y, risk, lam)
+            (p_r, e_r), t_r = timed(lambda: a_star(wadj, x, y, start, goal), 5)
+            exposure, worst = route_exposure(p_r, x, y, risk)
+            results["risk"]["lambdas"][str(lam)] = {
+                "length": path_length(p_r, x, y), "exposure": exposure, "worst_risk": worst,
+                "expanded": e_r, "ms": t_r, "path": p_r}
+        step = max(1, risk.shape[0] // 120)
+        risk_grid = risk[::step, ::step].round(3).tolist()
+    else:
+        risk_grid = None
+
+    # --- energy-aware coverage: turns cost battery ---------------------------
+    beta = turn_cost
+    starts = {"Shortest path (NN + 2-opt + Or-opt)": nn_full,
+              "Lawnmower + 2-opt + Or-opt": bou_opt,
+              "Lawnmower rows": bou_order}
+    energy = {"beta": beta}
+    for name, order in starts.items():
+        e0, turns0 = tour_energy(order, dist, x[nodes], y[nodes], beta)
+        opt, t_e = timed(lambda: energy_two_opt(order, dist, x[nodes], y[nodes], beta), 1)
+        e1, turns1 = tour_energy(opt, dist, x[nodes], y[nodes], beta)
+        energy[name] = {
+            "before": {"length": calculate_total_distance(order, dist), "turning_deg": float(np.degrees(sum(turns0))),
+                       "turns": int(sum(t > 0.05 for t in turns0)), "energy": e0},
+            "energy 2-opt": {"length": calculate_total_distance(opt, dist), "turning_deg": float(np.degrees(sum(turns1))),
+                             "turns": int(sum(t > 0.05 for t in turns1)), "energy": e1, "ms": t_e,
+                             "route": expand_tour(opt, nodes, prev)}}
+    results["energy"] = energy
+
     data = {
         "results": results,
         "nodes": {"x": x.tolist(), "y": y.tolist()},
@@ -1203,6 +1349,7 @@ def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, batt
         "edges": [[u, v] for u in range(len(adj)) for v in adj[u] if u < v],
         "fence": {"x": fence_x.tolist(), "y": fence_y.tolist()},
         "params": {"radius": radius, "field_size": field_size, "rotation": graph["placement"]["rotation"]},
+        "risk_grid": risk_grid,
     }
     bg = baseline["graph"]
     b_start = min(baseline["comp"], key=lambda n: (bg["y"][n], bg["x"][n]))
@@ -1270,6 +1417,18 @@ def print_report(data):
         fl = c[name]
         print(f"{name} ({c['battery_limit']:.0f} per charge): {len(fl)} flights, total "
               f"{sum(f['length'] for f in fl):.0f}: " + ", ".join(f"{f['waypoints']} stops/{f['length']:.0f}" for f in fl))
+    if "risk" in r:
+        print("\nSoft no-go cost (A*, cost = d * (1 + lambda * risk))")
+        for lam, m in r["risk"]["lambdas"].items():
+            print(f"  lambda {lam:>3}: length {m['length']:.1f}, exposure {m['exposure']:.1f}, worst risk {m['worst_risk']:.2f}")
+    en = r["energy"]
+    print(f"\nEnergy (E = length + {en['beta']} x turning in radians)")
+    for name, v in en.items():
+        if name == "beta":
+            continue
+        b0, b1 = v["before"], v["energy 2-opt"]
+        print(f"  {name:<38} E {b0['energy']:.1f} -> {b1['energy']:.1f} | length {b0['length']:.1f} -> {b1['length']:.1f}"
+              f" | turning {b0['turning_deg']:.0f} -> {b1['turning_deg']:.0f} deg | turns {b0['turns']} -> {b1['turns']}")
     old = c["Old (straight lines, Test_13 style)"]
     print(f"Old straight-line tour: {old['legs_crossing_no_go']} legs cross a no-go zone")
 
@@ -1283,8 +1442,9 @@ if __name__ == "__main__":
     parser.add_argument("--heatmap", help="segmentation heatmap over a drone photo (red/orange = no-go)")
     parser.add_argument("--field-size", type=int, default=field_size, help="field width in units (hexagon radius is 2)")
     parser.add_argument("--budget", type=int, default=250, help="placements each search may try")
+    parser.add_argument("--turn-cost", type=float, default=2.0, help="energy of turning 1 radian, in distance units")
     args = parser.parse_args()
     field_size = args.field_size
     data, *_ = run(args.mask, args.out, optimize=not args.no_optimize, battery_limit=args.battery,
-                   heatmap_path=args.heatmap, budget=args.budget)
+                   heatmap_path=args.heatmap, budget=args.budget, turn_cost=args.turn_cost)
     print_report(data)
