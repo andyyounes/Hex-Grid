@@ -9,6 +9,9 @@ they cover are removed. On what is left, this project asks four questions:
 3. **Coverage:** what is the shortest single path that stops at every free hexagon? (TSP heuristics)
 4. **Battery:** if one charge is not enough, how should the field be split into flights?
 
+Everything runs on two fields: a generated test field, and a real field taken from my
+segmentation heatmap of a drone photo (see [Real field](#real-field-from-my-segmentation-heatmap)).
+
 This continues my earlier experiments (`Test_13(TSP).py`, `test_12(works).py` and the
 genetic algorithm in `Test_7.2_ga.py`). The grid generation, the custom fence and the
 nearest-neighbour idea come from those files.
@@ -23,6 +26,12 @@ pip install numpy pillow matplotlib
 python make_visuals.py          # runs everything: results.json, routes.png, comparison.png, index.html
 python hex_path_planning.py     # numbers only, printed as tables
 python plot_results.py --show   # matplotlib windows
+
+# real field, from the segmentation heatmap
+cd real_field
+python ../hex_path_planning.py --heatmap segmentation_heatmap.jpg --field-size 80 --battery 250 --budget 120 --out results_real.json
+python ../plot_results.py --results results_real.json --prefix real_
+python make_mask_preview.py
 ```
 
 Options for `hex_path_planning.py`:
@@ -32,6 +41,9 @@ Options for `hex_path_planning.py`:
 | `--mask my_mask.png` | use your own segmentation mask (white = no-go) instead of the built-in test field |
 | `--battery 180` | flight length one charge allows |
 | `--no-optimize` | keep the original grid placement |
+| `--heatmap heatmap.jpg` | segmentation heatmap over a drone photo: red/orange = no-go, dark border = outside the photo |
+| `--field-size 80` | field width in units (the hexagon radius is 2) |
+| `--budget 250` | placements each search method may try |
 
 `index.html` opens in any browser: toggle each route, and tap a hexagon to plan A\* to it.
 
@@ -63,7 +75,13 @@ $$(u, v) \in [0, 1)^2, \quad \phi \in [0^\circ, 60^\circ), \qquad (s_x, s_y) = R
 
 $$\max_{u, v, \phi} \; N(u, v, \phi) = \big|\,\text{largest connected set of free hexagons inside the fence}\,\big|$$
 
-with ties broken by the shorter coverage path.
+Among placements with the most hexagons, those within 2 percentage points of the best border coverage are kept, and the one with the shortest coverage path wins.
+
+**Edge coverage.** Every point of the field belongs to the hexagon of its nearest grid centre $c(p)$. With $F$ the free area inside the fence and $W$ the waypoints the drone stops at:
+
+$$\text{coverage} = \frac{\big|\{p \in F : c(p) \in W\}\big|}{|F|}$$
+
+The border coverage is the same ratio for the strip of $F$ within one hexagon radius $r$ of the fence, where coverage is usually lost.
 
 **No-go hexagons.** For a hexagon $h$ with sample points $S_h$ and segmentation mask $M$ (1 = no-go):
 
@@ -121,22 +139,22 @@ Picked by the measured results below, on the same field:
 
 | Problem | Pick | Why |
 |---|---|---|
-| Grid placement | grid search | reached the best count (136) first |
+| Grid placement | grid search and Monte Carlo | grid search reached 136 first on the test field; Monte Carlo found the most (437) on the real field |
 | Start to goal | A\* | shortest route with about a quarter of Dijkstra's work |
-| Replanning | A\* from scratch here, D\* Lite to test on large maps | on this field, A\* redone from scratch was as cheap as D\* Lite's repair |
-| Coverage path | nearest neighbour + 2-opt + Or-opt | reaches the lower bound, so it is optimal here |
+| Replanning | D\* Lite | on the real field (440 hexagons) its repair opened 5 and 21 hexagons, against 80 and 98 for A\* from scratch; on the small test field A\* was as cheap |
+| Coverage path | nearest neighbour + 2-opt + Or-opt | reaches the lower bound on the test field, and is within 5% of it on the real field |
 | Battery | sweep subzones | one charge fewer than splitting the single tour |
 
 ## Results (built-in test field, radius 2, battery 180)
 
 ### 1. Grid placement: most hexagons in one path
 
-The grid repeats itself after one lattice step and after a 60 degree twist, so the search only covers shifts inside one period and twists from 0 to 60 degrees. Score = free hexagons one path can reach; ties go to the shorter coverage path. Every method had 250 tries.
+The grid repeats itself after one lattice step and after a 60 degree twist, so the search only covers shifts inside one period and twists from 0 to 60 degrees. Score = free hexagons one path can reach; among the best, placements within 2 points of the best border coverage are kept and the shortest coverage path wins. Every method had 250 tries.
 
-| Placement | Hexagons in one path | Coverage path | Hexagons per 100 units |
-|---|---|---|---|
-| Original (`Test_13`) | 130 | 495.4 | 26.2 |
-| Optimized (shift -3.54, 0.24, twist +12.1 deg) | **136** | 488.4 | 27.8 |
+| Placement | Hexagons in one path | Coverage path | Hexagons per 100 units | Area covered | Border strip covered |
+|---|---|---|---|---|---|
+| Original (`Test_13`) | 130 | 478.0 | 27.2 | 89.4% | 77.0% |
+| Optimized (shift -3.54, 0.24, twist +12.1 deg) | **136** | **471.1** | **28.9** | **92.8%** | **86.0%** |
 
 | Search method | Best | Found after |
 |---|---|---|
@@ -197,6 +215,35 @@ The base (take-off and charging point) is the hexagon with the smallest worst-ca
 
 **Sweep:** hexagons are sorted by angle around the base and added to the current flight while its round trip still fits one charge. **One tour split at recharges:** the best single path is cut into flights by dynamic programming, fewest charges first. That idea comes from Alyassi et al., *Autonomous Recharging and Flight Mission Planning for Battery-Operated Autonomous Drones* (IEEE T-ASE, 2023). On this field the sweep needs one charge less.
 
+## Real field (from my segmentation heatmap)
+
+I no longer have the original drone photo, only the segmentation heatmap laid over it (`real_field/segmentation_heatmap.jpg`). The no-go zones are read straight from that heatmap:
+
+1. The old hexagon lines drawn on the image are removed (white pixels are filled from their neighbours).
+2. Red and orange (hue up to 45 degrees, saturation above 0.55, brightness above 0.3) is no-go. Holes inside each red area are filled.
+3. The dark border around the photo is outside the field. The field outline is the convex hull of the photo.
+4. The image is padded to a square so the field is not stretched, and scaled to 80 units wide (hexagon radius 2).
+
+![Mask](real_field/mask_preview.png)
+![Real routes](real_field/real_routes.png)
+![Real comparison](real_field/real_comparison.png)
+
+| | Result |
+|---|---|
+| Hexagons in the field | 467, of which 27 are no-go and 440 free |
+| Grid placement | original 435 hexagons in one path, optimized **437** (Monte Carlo; grid search 435, GA 433) |
+| Edge coverage | area 94.0% → 94.2%; border strip 76.2% → 66.0% (the extra hexagons come at the cost of the border) |
+| Start to goal | all exact planners 79.7; A\* opened 154, D\* Lite 143, Dijkstra 411, BFS 412; greedy best-first 83.1 with 25 opened |
+| Replanning, 1 new no-go hexagon | D\* Lite repair 5 opened, A\* 80, Dijkstra 409 |
+| Replanning, 7 new no-go hexagons | D\* Lite repair 21 opened, A\* 98, Dijkstra 406 |
+| Coverage path, going around | NN + 2-opt + Or-opt **1599.0**, 18 repeats (lower bound 1524.2); lawnmower + 2-opt + Or-opt 1607.3; nearest neighbour 2047.3 |
+| Coverage path, flying over allowed | 1532.4, close to the lower bound |
+| Forced fly-overs | 3 hexagons are walled in by no-go zones, so the path flies over a zone 6 times to reach them |
+| Old method (`Test_13`) | 1830.6, with 36 legs flying over no-go zones |
+| Battery 250 per charge | sweep, going around: 8 flights, 1762; sweep, flying over: 7 flights, 1617; one tour split: 8 flights, 1910 |
+
+On the real field, the no-go zones are scattered, so going around them costs about 4% over flying across. D\* Lite is the clear pick for replanning here: it repairs the route with a fraction of the work A\* needs to start over.
+
 ## What was fixed from the earlier code
 
 - `distance_between_points` used `*2` instead of `**2`, so nearest neighbour picked the wrong waypoints.
@@ -210,7 +257,7 @@ The base (take-off and charging point) is the hexagon with the smallest worst-ca
 
 ## Next steps
 
-- Run it on a real field image and segmentation mask (`--mask`).
+- Run it on the original drone photo with a fresh segmentation, and with a hexagon size matched to the camera footprint.
 - Energy instead of distance: wind makes a leg cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in the Alyassi et al. paper).
 - Several drones sharing a few charging pads, which becomes a scheduling problem (DClEVerNet, below, is a learning-based approach to charging schedules).
 - Move the chosen planner into a real-world drone simulator.
@@ -238,4 +285,5 @@ The base (take-off and charging point) is the hexagon with the smallest worst-ca
 | `hex_path_planning.py` | grid, segmentation, graph, all planners, placement search, battery split, results |
 | `plot_results.py` | matplotlib charts: `routes.png`, `comparison.png` |
 | `make_visuals.py` | runs everything and builds `index.html` |
-| `results.json` | all numbers and routes from the last run |
+| `results.json` | all numbers and routes from the last test-field run |
+| `real_field/` | heatmap, mask preview, real-field results and charts |

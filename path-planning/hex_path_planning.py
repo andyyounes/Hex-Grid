@@ -183,6 +183,104 @@ def load_mask(path):
     return np.array(m) > 127
 
 
+def remove_overlay_lines(img, passes=4):
+    """
+    Removes thin white lines drawn over the image (e.g. an old hexagon overlay):
+    white pixels are filled from their non-white neighbours, a few pixels at a time.
+    """
+    rgb = np.array(img.convert("RGB")).astype(float)
+    hsv = np.array(img.convert("HSV")).astype(float) / 255.0
+    white = (hsv[..., 1] < 0.25) & (hsv[..., 2] > 0.7)
+    for _ in range(passes):
+        if not white.any():
+            break
+        total = np.zeros_like(rgb)
+        count = np.zeros(white.shape)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dx == 0 and dy == 0:
+                    continue
+                shifted = np.roll(np.roll(rgb, dy, 0), dx, 1)
+                ok = ~np.roll(np.roll(white, dy, 0), dx, 1)
+                total += shifted * ok[..., None]
+                count += ok
+        fill = white & (count > 0)
+        rgb[fill] = total[fill] / count[fill][:, None]
+        white &= ~fill
+    return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
+
+
+def flood_from_border(m):
+    """Pixels of m connected (4-neighbour) to the image border."""
+    reach = np.zeros_like(m)
+    reach[0, :], reach[-1, :], reach[:, 0], reach[:, -1] = m[0, :], m[-1, :], m[:, 0], m[:, -1]
+    while True:
+        grow = reach.copy()
+        grow[1:, :] |= reach[:-1, :]
+        grow[:-1, :] |= reach[1:, :]
+        grow[:, 1:] |= reach[:, :-1]
+        grow[:, :-1] |= reach[:, 1:]
+        grow &= m
+        if (grow == reach).all():
+            return reach
+        reach = grow
+
+
+def mask_from_heatmap(path, red_hue=45, min_saturation=0.55, min_value=0.3, clean_path=None):
+    """
+    Reads a segmentation heatmap (jet colours: red/orange = no-go, blue = free) laid over
+    a drone orthophoto, and the dark no-data border around the photo.
+    The image is padded to a square (no padding is treated as no-data) so the field is not stretched.
+    Returns (no_go, valid) masks of size n x n, n = field_size * pixels_per_unit.
+    """
+    img = remove_overlay_lines(Image.open(path))
+    if clean_path:
+        img.save(clean_path)
+    rgb = np.array(img.convert("RGB")).astype(float)
+    hsv = np.array(img.convert("HSV")).astype(float) / 255.0
+    hue, sat, val = hsv[..., 0] * 360, hsv[..., 1], hsv[..., 2]
+    no_go = ((hue <= red_hue) | (hue >= 345)) & (sat > min_saturation) & (val > min_value)
+    no_data = (val < 0.33) & (rgb[..., 2] > rgb[..., 0]) & (sat > 0.5)
+
+    no_go = ~flood_from_border(~no_go)          # fill the dark-red centres inside each red ring
+    no_data = flood_from_border(no_data)       # only the dark border, not dark shadows inside the photo
+
+    h, w = no_go.shape
+    side = max(h, w)
+    sq_nogo = np.zeros((side, side), dtype=bool)
+    sq_valid = np.zeros((side, side), dtype=bool)
+    sq_nogo[:h, :w] = no_go
+    sq_valid[:h, :w] = ~no_data
+    n = field_size * pixels_per_unit
+    to_n = lambda m: np.array(Image.fromarray(m.astype(np.uint8) * 255).resize((n, n), Image.NEAREST)) > 127
+    return to_n(sq_nogo), to_n(sq_valid)
+
+
+def fence_from_valid(valid, samples=4000, seed=0):
+    """Convex hull (Andrew's monotone chain) of the photo footprint, in field coordinates."""
+    rows, cols = np.nonzero(valid)
+    rng = np.random.default_rng(seed)
+    pick = rng.choice(len(rows), min(samples, len(rows)), replace=False)
+    pts = sorted(set(zip((cols[pick] / pixels_per_unit).round(3), (field_size - rows[pick] / pixels_per_unit).round(3))))
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower, upper = [], []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    hull = lower[:-1] + upper[:-1]
+    fx = np.array([p[0] for p in hull] + [hull[0][0]])
+    fy = np.array([p[1] for p in hull] + [hull[0][1]])
+    return fx, fy
+
+
 def mask_value(mask, x, y):
     """Looks up the mask at field coordinates (y up)."""
     n = mask.shape[0]
@@ -245,6 +343,7 @@ def build_waypoint_graph(mask, fence_x, fence_y, shift_x=0.0, shift_y=0.0, rotat
     return {
         "all_x": wx, "all_y": wy, "all_nogo": nogo,
         "x": node_x, "y": node_y, "adj": adjacency,
+        "grid_x": gx, "grid_y": gy, "free_idx": free_idx, "keep_idx": np.flatnonzero(keep),
         "placement": {"shift_x": float(shift_x), "shift_y": float(shift_y), "rotation": float(rotation)},
     }
 
@@ -717,6 +816,43 @@ def coverage_tour(adj, nodes, start):
 # and ties are broken by the shortest coverage tour. A coarse search over shifts
 # and twists is followed by Monte Carlo refinement around the best placement.
 
+def area_coverage(graph, mask, fence_x, fence_y, comp=None, step=0.4):
+    """
+    Share of the free area inside the fence that lies in a hexagon the drone stops at.
+    Every point belongs to the hexagon of its nearest grid centre, so a point is covered
+    when that centre is a visited waypoint. Also reported for the border strip
+    (points within one hexagon radius of the fence), where coverage is usually lost.
+    """
+    g = np.arange(step / 2, field_size, step)
+    px, py = np.meshgrid(g, g)
+    px, py = px.ravel(), py.ravel()
+    inside = points_in_polygon(px, py, fence_x, fence_y) & ~mask_value(mask, px, py)
+    px, py = px[inside], py[inside]
+
+    gx, gy = graph["grid_x"], graph["grid_y"]
+    near = (gx > -2 * radius) & (gx < field_size + 2 * radius) & (gy > -2 * radius) & (gy < field_size + 2 * radius)
+    cand = np.flatnonzero(near)
+    nearest = np.empty(len(px), dtype=int)
+    for k in range(0, len(px), 4000):
+        dx = px[k:k + 4000, None] - gx[cand][None, :]
+        dy = py[k:k + 4000, None] - gy[cand][None, :]
+        nearest[k:k + 4000] = cand[np.argmin(dx * dx + dy * dy, axis=1)]
+
+    visited_nodes = comp if comp is not None else range(len(graph["x"]))
+    visited_grid = set(int(graph["keep_idx"][graph["free_idx"][n]]) for n in visited_nodes)
+    covered = np.array([i in visited_grid for i in nearest])
+
+    # distance of each point to the fence boundary
+    d = np.full(len(px), np.inf)
+    for i in range(len(fence_x) - 1):
+        ax, ay, bx, by = fence_x[i], fence_y[i], fence_x[i + 1], fence_y[i + 1]
+        vx, vy = bx - ax, by - ay
+        t = np.clip(((px - ax) * vx + (py - ay) * vy) / (vx * vx + vy * vy + 1e-12), 0, 1)
+        d = np.minimum(d, np.hypot(px - (ax + t * vx), py - (ay + t * vy)))
+    border = d < radius
+    return float(covered.mean()), float(covered[border].mean()) if border.any() else 1.0
+
+
 def connected_restriction(graph):
     comp = largest_component(graph["adj"])
     comp_set = set(comp)
@@ -743,7 +879,8 @@ def tour_length_for(c):
     if "tour_length" not in c:
         x, y = c["graph"]["x"], c["graph"]["y"]
         start = min(c["comp"], key=lambda n: (y[n], x[n]))
-        c["tour_length"] = coverage_tour(c["adj"], c["comp"], start)["length"]
+        t = coverage_tour(c["adj"], c["comp"], start)
+        c["tour_length"] = calculate_total_distance(improve_tour(t["order"], t["dist"]), t["dist"])
     return c["tour_length"]
 
 
@@ -816,7 +953,15 @@ def optimize_grid_placement(mask, fence_x, fence_y, budget=250):
                             "seconds": time.perf_counter() - t1, "u": b[0], "v": b[1], "rotation": b[2],
                             "history": hist}
     finalists = [evaluate_placement(mask, fence_x, fence_y, r["u"], r["v"], r["rotation"]) for r in searches.values()]
-    best = min(finalists, key=lambda c: (-c["count"], tour_length_for(c)))
+    for c in finalists:
+        c["coverage"], c["border_coverage"] = area_coverage(c["graph"], mask, fence_x, fence_y, c["comp"])
+    # most hexagons first; then, among placements within 2 points of the best border coverage,
+    # the shortest coverage path
+    top = max(c["count"] for c in finalists)
+    finalists = [c for c in finalists if c["count"] == top]
+    best_border = max(c["border_coverage"] for c in finalists)
+    finalists = [c for c in finalists if c["border_coverage"] >= best_border - 0.02]
+    best = min(finalists, key=tour_length_for)
     return best, searches, time.perf_counter() - t0
 
 
@@ -831,23 +976,32 @@ def timed(fn, repeats):
     return out, (time.perf_counter() - t0) / repeats * 1000.0
 
 
-def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, battery_limit=180.0):
+def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, battery_limit=180.0,
+        heatmap_path=None, budget=250):
     img, elevation = make_synthetic_field()
-    if mask_path:
+    fence_x, fence_y = make_fence()
+    if heatmap_path:
+        no_go, valid = mask_from_heatmap(heatmap_path, clean_path=str(out_json).replace(".json", "_clean.png"))
+        mask = no_go | ~valid                       # outside the photo counts as no-go
+        fence_x, fence_y = fence_from_valid(valid)
+        water = steep = None
+    elif mask_path:
         mask = load_mask(mask_path)
         water = steep = None
     else:
         mask, water, steep = segment_no_go(img, elevation)
 
-    fence_x, fence_y = make_fence()
-
     # Baseline = the Test_13 placement (no shift, no extra twist)
     baseline = evaluate_placement(mask, fence_x, fence_y, 0.0, 0.0, 0.0)
     tour_length_for(baseline)
     if optimize:
-        best, searches, t_search = optimize_grid_placement(mask, fence_x, fence_y)
+        best, searches, t_search = optimize_grid_placement(mask, fence_x, fence_y, budget)
     else:
         best, searches, t_search = baseline, {}, 0.0
+    if "coverage" not in best:
+        best["coverage"], best["border_coverage"] = area_coverage(best["graph"], mask, fence_x, fence_y, best["comp"])
+    baseline["coverage"], baseline["border_coverage"] = area_coverage(baseline["graph"], mask, fence_x, fence_y,
+                                                                      baseline["comp"])
     graph, comp, adj = best["graph"], best["comp"], best["adj"]
     x, y = graph["x"], graph["y"]
 
@@ -868,10 +1022,12 @@ def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, batt
         "baseline": {"hexagons_in_one_path": baseline["count"],
                      "free_hexagons": int(len(baseline["graph"]["x"])),
                      "tour_length": baseline["tour_length"],
-                     "hexagons_per_100": 100 * baseline["count"] / baseline["tour_length"]},
+                     "hexagons_per_100": 100 * baseline["count"] / baseline["tour_length"],
+                     "area_coverage": baseline["coverage"], "border_coverage": baseline["border_coverage"]},
         "optimized": {"hexagons_in_one_path": best["count"], "free_hexagons": int(len(x)),
                       "tour_length": best["tour_length"],
                       "hexagons_per_100": 100 * best["count"] / best["tour_length"],
+                      "area_coverage": best["coverage"], "border_coverage": best["border_coverage"],
                       **graph["placement"]},
         "searches": searches, "search_seconds": t_search,
     }
@@ -1083,10 +1239,12 @@ def print_report(data):
     for m, v in r["placement"]["searches"].items():
         print(f"  {m:<12} best {v['best_count']} hexagons, found after {v['found_at']} of {v['evaluations']} placements")
     print(f"  Test_13 placement: {b['hexagons_in_one_path']} hexagons in one path, tour {b['tour_length']:.1f}, "
-          f"{b['hexagons_per_100']:.1f} hexagons per 100 units")
+          f"{b['hexagons_per_100']:.1f} hexagons per 100 units, area covered {100 * b['area_coverage']:.1f}%, "
+          f"border strip {100 * b['border_coverage']:.1f}%")
     print(f"  optimized        : {o['hexagons_in_one_path']} hexagons in one path, tour {o['tour_length']:.1f}, "
           f"{o['hexagons_per_100']:.1f} hexagons per 100 units "
-          f"(shift {o['shift_x']:.2f}, {o['shift_y']:.2f}, twist +{o['rotation']:.1f} deg)\n")
+          f"(shift {o['shift_x']:.2f}, {o['shift_y']:.2f}, twist +{o['rotation']:.1f} deg), "
+          f"area covered {100 * o['area_coverage']:.1f}%, border strip {100 * o['border_coverage']:.1f}%\n")
     print(f"Waypoints in fence: {f['waypoints_in_fence']} | no-go: {f['no_go_waypoints']} | "
           f"free: {f['free_waypoints']} (connected: {f['free_waypoints_connected']}) | edges: {f['edges']}")
     print("\nStart to goal (straight line %.1f)" % r["point_to_point"]["straight_line"])
@@ -1122,6 +1280,11 @@ if __name__ == "__main__":
     parser.add_argument("--out", default="results.json")
     parser.add_argument("--no-optimize", action="store_true", help="keep the Test_13 grid placement")
     parser.add_argument("--battery", type=float, default=180.0, help="flight length one charge allows")
+    parser.add_argument("--heatmap", help="segmentation heatmap over a drone photo (red/orange = no-go)")
+    parser.add_argument("--field-size", type=int, default=field_size, help="field width in units (hexagon radius is 2)")
+    parser.add_argument("--budget", type=int, default=250, help="placements each search may try")
     args = parser.parse_args()
-    data, *_ = run(args.mask, args.out, optimize=not args.no_optimize, battery_limit=args.battery)
+    field_size = args.field_size
+    data, *_ = run(args.mask, args.out, optimize=not args.no_optimize, battery_limit=args.battery,
+                   heatmap_path=args.heatmap, budget=args.budget)
     print_report(data)

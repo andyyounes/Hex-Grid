@@ -73,7 +73,9 @@ def plot_routes(data, path="routes.png"):
     ax.plot(nodes["x"], nodes["y"], "k.", markersize=3)
     ax.plot(nodes["x"][start], nodes["y"][start], "o", color="#00aa00", markersize=9)
     o = pl["optimized"]
-    ax.set_title(f"2. After: optimized grid (twist +{o['rotation']:.1f} deg), one path\n"
+    ax.set_title(f"2. After: optimized grid (twist +{o['rotation']:.1f} deg), one path"
+                 + (f", {cov['overflights_in_best_tour']} forced fly-overs" if cov.get("overflights_in_best_tour") else "")
+                 + "\n"
                  f"{cov['waypoints']} hexagons, tour {best['length']:.1f} "
                  f"(lower bound {cov['lower_bound']:.1f}), {best['revisits']} repeats")
 
@@ -218,12 +220,15 @@ def plot_comparison(data, path="comparison.png"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--show", action="store_true")
+    parser.add_argument("--results", default="results.json")
+    parser.add_argument("--prefix", default="", help="added in front of the image names")
     args = parser.parse_args()
-    if not os.path.exists("results.json"):
-        hp.run()
-    with open("results.json") as f:
+    if not os.path.exists(args.results):
+        hp.run(out_json=args.results)
+    with open(args.results) as f:
         data = json.load(f)
-    plot_routes(data)
-    plot_comparison(data)
+    hp.field_size = data["params"]["field_size"]
+    plot_routes(data, args.prefix + "routes.png")
+    plot_comparison(data, args.prefix + "comparison.png")
     if args.show:
         plt.show()
