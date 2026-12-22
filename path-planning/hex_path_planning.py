@@ -226,9 +226,9 @@ def flood_from_border(m):
         reach = grow
 
 
-def mask_from_heatmap(path, red_hue=45, min_saturation=0.55, min_value=0.3, clean_path=None):
+def mask_from_heatmap(path, red_hue=75, min_saturation=0.38, min_value=0.3, clean_path=None):
     """
-    Reads a segmentation heatmap (jet colours: red/orange = no-go, blue = free) laid over
+    Reads a segmentation heatmap (jet colours: red, orange and yellow = no-go; cyan and blue = free) laid over
     a drone orthophoto, and the dark no-data border around the photo.
     The image is padded to a square (no padding is treated as no-data) so the field is not stretched.
     Returns (no_go, valid) masks of size n x n, n = field_size * pixels_per_unit.

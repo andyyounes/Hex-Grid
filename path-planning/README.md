@@ -139,10 +139,10 @@ Picked by the measured results below, on the same field:
 
 | Problem | Pick | Why |
 |---|---|---|
-| Grid placement | grid search and Monte Carlo | grid search reached 136 first on the test field; Monte Carlo found the most (437) on the real field |
+| Grid placement | grid search | reached the best count first on both fields (136 and 404) |
 | Start to goal | A\* | shortest route with about a quarter of Dijkstra's work |
-| Replanning | D\* Lite | on the real field (440 hexagons) its repair opened 5 and 21 hexagons, against 80 and 98 for A\* from scratch; on the small test field A\* was as cheap |
-| Coverage path | nearest neighbour + 2-opt + Or-opt | reaches the lower bound on the test field, and is within 5% of it on the real field |
+| Replanning | D\* Lite | on the real field (405 hexagons) its repair opened 5 and 7 hexagons, against 84 and 67 for A\* from scratch; on the small test field A\* was as cheap |
+| Coverage path | 2-opt + Or-opt, started from nearest neighbour or lawnmower rows | reaches the lower bound on the test field and is within 5% of it on the real field; run both starts and keep the shorter |
 | Battery | sweep subzones | one charge fewer than splitting the single tour |
 
 ## Results (built-in test field, radius 2, battery 180)
@@ -220,7 +220,7 @@ The base (take-off and charging point) is the hexagon with the smallest worst-ca
 I no longer have the original drone photo, only the segmentation heatmap laid over it (`real_field/segmentation_heatmap.jpg`). The no-go zones are read straight from that heatmap:
 
 1. The old hexagon lines drawn on the image are removed (white pixels are filled from their neighbours).
-2. Red and orange (hue up to 45 degrees, saturation above 0.55, brightness above 0.3) is no-go. Holes inside each red area are filled.
+2. Red, orange and yellow (hue up to 75 degrees, saturation above 0.38, brightness above 0.3) is no-go. Holes inside each no-go area are filled.
 3. The dark border around the photo is outside the field. The field outline is the convex hull of the photo.
 4. The image is padded to a square so the field is not stretched, and scaled to 80 units wide (hexagon radius 2).
 
@@ -230,19 +230,19 @@ I no longer have the original drone photo, only the segmentation heatmap laid ov
 
 | | Result |
 |---|---|
-| Hexagons in the field | 467, of which 27 are no-go and 440 free |
-| Grid placement | original 435 hexagons in one path, optimized **437** (Monte Carlo; grid search 435, GA 433) |
-| Edge coverage | area 94.0% → 94.2%; border strip 76.2% → 66.0% (the extra hexagons come at the cost of the border) |
-| Start to goal | all exact planners 79.7; A\* opened 154, D\* Lite 143, Dijkstra 411, BFS 412; greedy best-first 83.1 with 25 opened |
-| Replanning, 1 new no-go hexagon | D\* Lite repair 5 opened, A\* 80, Dijkstra 409 |
-| Replanning, 7 new no-go hexagons | D\* Lite repair 21 opened, A\* 98, Dijkstra 406 |
-| Coverage path, going around | NN + 2-opt + Or-opt **1599.0**, 18 repeats (lower bound 1524.2); lawnmower + 2-opt + Or-opt 1607.3; nearest neighbour 2047.3 |
-| Coverage path, flying over allowed | 1532.4, close to the lower bound |
-| Forced fly-overs | 3 hexagons are walled in by no-go zones, so the path flies over a zone 6 times to reach them |
-| Old method (`Test_13`) | 1830.6, with 36 legs flying over no-go zones |
-| Battery 250 per charge | sweep, going around: 8 flights, 1762; sweep, flying over: 7 flights, 1617; one tour split: 8 flights, 1910 |
+| Hexagons in the field | 466, of which 61 are no-go and 405 free |
+| Grid placement | original 403 hexagons in one path, optimized **404** (grid search; Monte Carlo 402, GA 399) |
+| Edge coverage | area 90.1% → 90.3%; border strip 74.3% → 69.3% (the extra hexagon comes at the cost of the border) |
+| Start to goal | every planner finds 86.6; A\* and D\* Lite opened 164, Dijkstra 400, BFS 398, greedy best-first 27 |
+| Replanning, 1 new no-go hexagon | D\* Lite repair 5 opened, A\* 84, Dijkstra 398 |
+| Replanning, 7 new no-go hexagons | D\* Lite repair 7 opened, A\* 67, Dijkstra 390 |
+| Coverage path, going around | lawnmower + 2-opt + Or-opt **1465.3**, 16 repeats; nearest neighbour + 2-opt + Or-opt 1467.6, 17 repeats (lower bound 1403.0); nearest neighbour alone 1962.9 |
+| Coverage path, flying over allowed | 1413.7, close to the lower bound |
+| Forced fly-overs | 1 hexagon is walled in by no-go zones, so the path flies over a zone twice to reach it |
+| Old method (`Test_13`) | 1765.5, with 42 legs flying over no-go zones |
+| Battery 250 per charge | sweep, going around: 7 flights, 1696; sweep, flying over: 7 flights, 1552; one tour split: 8 flights, 1729 |
 
-On the real field, the no-go zones are scattered, so going around them costs about 4% over flying across. D\* Lite is the clear pick for replanning here: it repairs the route with a fraction of the work A\* needs to start over.
+On the real field, the no-go zones are scattered, so going around them costs about 4% over flying across. D\* Lite is the clear pick for replanning here: it repairs the route with about a tenth of the work A\* needs to start over.
 
 ## What was fixed from the earlier code
 
