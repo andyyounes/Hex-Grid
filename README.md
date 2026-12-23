@@ -37,6 +37,7 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/09_two_fences`](cases/09_two_fences) | two fenced fields: one shared grid against a grid per field, one tour over both |
 | [`cases/10_rl_placement`](cases/10_rl_placement) | reinforcement learning (REINFORCE) for grid placement, against grid search, Monte Carlo and GA |
 | [`cases/11_mission_export`](cases/11_mission_export) | every flight as a QGroundControl plan and an ArduPilot waypoint file, ready for SITL and Gazebo |
+| [`cases/12_qdrone_sim`](cases/12_qdrone_sim) | every flight flown by a Quanser QDrone 2 in QLabs (or a stand-in drone), with the flight times fitted to the energy model |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -57,6 +58,8 @@ python cases/09_two_fences/two_fences.py
 python cases/10_rl_placement/rl_placement.py
 python cases/plot_new_cases.py                            # charts for cases 5-10
 python cases/11_mission_export/export_missions.py         # mission files
+python cases/12_qdrone_sim/qdrone_missions.py --backend kinematic   # or --backend qlabs with QLabs open
+python cases/12_qdrone_sim/analyse.py --backend kinematic
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
 ```
@@ -282,13 +285,18 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [x] **Reinforcement learning for placement** ([case 10](cases/10_rl_placement)). REINFORCE beat all earlier searches on the real field and trailed the GA on the test field.
 - [x] **Problem formulation section** (above)
 - [x] **Limitations section** (above)
-- [ ] **Simulation in Gazebo**
+- [ ] **Simulation with a Quanser QDrone 2 in QLabs** ([case 12](cases/12_qdrone_sim))
+  - [x] Script that flies every planned flight and logs time, position and collisions
+  - [x] Test it with a stand-in drone: 23 of 23 flights finished, no collisions
+  - [x] Fit flight time to length, turning and stops, to check the turn cost of 2 per radian
+  - [ ] Run it in QLabs on my computer and fit the QDrone 2's own turn cost
+  - [ ] Rerun case 4 with that turn cost if it differs from 2
+  - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
+- [ ] **Simulation in Gazebo** (other option)
   - [x] Choose the stack: ArduPilot SITL with Gazebo, since the mission files load in it and in QGroundControl
   - [x] Turn hexagon centres into GPS waypoints ([case 11](cases/11_mission_export))
   - [ ] Install ArduPilot SITL and the Gazebo plugin on my computer and build a world from the field image and its no-go zones
   - [ ] Fly the shortest and the lowest-energy missions and log time, distance and battery
-  - [ ] Compare the simulated battery use with the energy model (turn cost of 2 per radian)
-  - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
 - [x] **Web demo** ([demo/index.html](demo/index.html)): upload a field image and see the hexagon grid, no-go zones and the route
 - [ ] Score border coverage for every placement in the border walk, not only the finalists
 - [ ] A reinforcement learning policy that reads the field image, so it carries over to new fields
@@ -340,6 +348,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `make_visuals.py` | interactive page `index.html` |
 | `run_cases.py` | runs cases 1-4 into `cases/`, drawing the honeycomb over each field |
 | `cases/05_exact_solver/exact_tsp.py` … `cases/11_mission_export/export_missions.py` | one script per case 5-11 |
+| `cases/12_qdrone_sim/qdrone_missions.py`, `cases/12_qdrone_sim/analyse.py` | QDrone 2 flights in QLabs or with a stand-in drone, and the fit of flight time |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |
 | `demo/index.html`, `demo/template.html`, `demo/build_demo.py` | the browser demo, its source and the script that embeds the example fields |
 | `test_3_anim(works).py`, `test_12(works).py` | earlier fence-fitting experiments |

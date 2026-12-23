@@ -1,0 +1,246 @@
+{
+ "backend": "kinematic",
+ "flights": 23,
+ "coef": {
+  "per_metre_s": 1.8452540300404916,
+  "per_radian_s": 0.13010624168106383,
+  "per_stop_s": 2.2722635189095857,
+  "constant_s": 0.46704058702656376
+ },
+ "r2": 0.9724240585887653,
+ "beta_sim_field_units_per_rad": 0.2820343206148344,
+ "beta_assumed": 2.0,
+ "scale_m_per_unit": 0.25,
+ "rows": [
+  {
+   "field": "test_field",
+   "flight": "01",
+   "L": 40.70319397786862,
+   "theta": 34.55751920438888,
+   "S": 38,
+   "T": 164.85,
+   "T_moving": 126.85,
+   "completed": true
+  },
+  {
+   "field": "test_field",
+   "flight": "02",
+   "L": 38.105117766515306,
+   "theta": 34.557519249092365,
+   "S": 30,
+   "T": 138.0,
+   "T_moving": 108.0,
+   "completed": true
+  },
+  {
+   "field": "test_field",
+   "flight": "03",
+   "L": 34.40896534380867,
+   "theta": 31.415926535897924,
+   "S": 26,
+   "T": 128.3,
+   "T_moving": 102.30000000000001,
+   "completed": true
+  },
+  {
+   "field": "test_field",
+   "flight": "04",
+   "L": 32.90896534380867,
+   "theta": 21.99114857512856,
+   "S": 32,
+   "T": 140.9,
+   "T_moving": 108.9,
+   "completed": true
+  },
+  {
+   "field": "test_field",
+   "flight": "05",
+   "L": 32.90896534380866,
+   "theta": 19.896753457834198,
+   "S": 28,
+   "T": 129.55,
+   "T_moving": 101.55000000000001,
+   "completed": true
+  },
+  {
+   "field": "test_field",
+   "flight": "06",
+   "L": 35.50704155516198,
+   "theta": 24.085543677521752,
+   "S": 26,
+   "T": 131.8,
+   "T_moving": 105.80000000000001,
+   "completed": true
+  },
+  {
+   "field": "test_field",
+   "flight": "07",
+   "L": 43.30127018922193,
+   "theta": 19.89675348763651,
+   "S": 33,
+   "T": 156.0,
+   "T_moving": 123.0,
+   "completed": true
+  },
+  {
+   "field": "test_field",
+   "flight": "08",
+   "L": 42.43524478543749,
+   "theta": 30.368728984701328,
+   "S": 22,
+   "T": 128.65,
+   "T_moving": 106.65,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "01",
+   "L": 32.04293994002423,
+   "theta": 18.849556085451535,
+   "S": 30,
+   "T": 129.2,
+   "T_moving": 99.19999999999999,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "02",
+   "L": 35.50704155516198,
+   "theta": 30.368729133712936,
+   "S": 23,
+   "T": 126.4,
+   "T_moving": 103.4,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "03",
+   "L": 39.837168574084174,
+   "theta": 35.604716934399406,
+   "S": 28,
+   "T": 141.3,
+   "T_moving": 113.30000000000001,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "04",
+   "L": 33.77499074759311,
+   "theta": 32.46312422120499,
+   "S": 26,
+   "T": 125.9,
+   "T_moving": 99.9,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "05",
+   "L": 31.17691453623979,
+   "theta": 27.22713646522199,
+   "S": 22,
+   "T": 106.5,
+   "T_moving": 84.5,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "06",
+   "L": 41.56921938165306,
+   "theta": 34.55751933849933,
+   "S": 26,
+   "T": 142.5,
+   "T_moving": 116.5,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "07",
+   "L": 38.97114317029975,
+   "theta": 29.32153153781289,
+   "S": 19,
+   "T": 122.35,
+   "T_moving": 103.35,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "08",
+   "L": 40.70319397786861,
+   "theta": 26.17993888422307,
+   "S": 29,
+   "T": 143.75,
+   "T_moving": 114.75,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "09",
+   "L": 27.712812921102035,
+   "theta": 9.424778035275185,
+   "S": 22,
+   "T": 100.6,
+   "T_moving": 78.6,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "10",
+   "L": 41.56921938165305,
+   "theta": 33.51032172769808,
+   "S": 24,
+   "T": 136.9,
+   "T_moving": 112.9,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "11",
+   "L": 37.239092362730865,
+   "theta": 33.51032171279693,
+   "S": 23,
+   "T": 127.75,
+   "T_moving": 104.75,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "12",
+   "L": 44.16729559300637,
+   "theta": 21.991148739041314,
+   "S": 34,
+   "T": 161.75,
+   "T_moving": 127.75,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "13",
+   "L": 41.569219381653056,
+   "theta": 25.13274139263111,
+   "S": 38,
+   "T": 169.85,
+   "T_moving": 131.85,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "14",
+   "L": 32.90896534380867,
+   "theta": 23.038346230633284,
+   "S": 28,
+   "T": 125.85,
+   "T_moving": 97.85,
+   "completed": true
+  },
+  {
+   "field": "real_field",
+   "flight": "15",
+   "L": 36.373066958946424,
+   "theta": 18.849555996044565,
+   "S": 32,
+   "T": 142.75,
+   "T_moving": 110.75,
+   "completed": true
+  }
+ ]
+}
