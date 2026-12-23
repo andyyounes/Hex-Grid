@@ -27,7 +27,14 @@ python cases/12_qdrone_sim/controller_test.py
 
 In QLabs:
 
-1. Install Quanser's Python library (`qvl`), which comes with Quanser's QLabs resources.
+1. Install Quanser's Python packages from the Quanser SDK folder, then check that they load. QLabs runs without them, but the scripts need them. In PowerShell:
+
+```powershell
+python -m pip install --upgrade --find-links (Join-Path $env:QSDK_DIR "python") quanser_api
+python -c "import quanser.communications; print('ok')"
+```
+
+   `qvl` itself comes with Quanser's QLabs resources (Documents\Quanser\libraries\python).
 2. Open QLabs and the QDrone 2 **Plane** workspace. The plane has no edges, so the script builds the field on it, centred on the origin: the fence as low grey walls, each no-go hexagon as a raised red block, and the base as a dark pad. The field image itself can't be laid on the ground through the Python API, so these shapes stand in for it.
 3. Run one flight first:
 
