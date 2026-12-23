@@ -188,6 +188,8 @@ Removed from this repo because they no longer run correctly (they stay in the gi
 
 Done so far: hexagon grid and placement search, no-go zones from segmentation, start-to-goal planners, replanning, coverage paths, battery subzones, soft no-go costs, energy and turns, emergency stops.
 
+- [ ] **Novel direction 1: choose the grid by the mission.** Search the twist and shift for the fewest battery flights or the least energy of the whole mission, not the most hexagons. Hexagon coverage papers so far fix the grid (Kadioglu et al. 2019; Cho et al. 2022; Sepúlveda & Ruz 2026), and sweep-angle work covers lawnmower paths only (Yang et al. 2025).
+- [ ] **Novel direction 2: plan with segmentation uncertainty.** Treat each hexagon's heatmap value as the chance it is no-go and keep the route's risk of entering one below a set level. Coverage planners that use segmentation treat it as a hard mask (Lara-Molina 2025); risk-bounded planning exists only for point-to-point flights (Wu et al. 2021).
 - [ ] **TSP with integer linear programming** on a small field, to measure how far the coverage heuristics are from the true optimum (from my mentor's notes; do this before Gazebo)
 - [ ] **Second fence:** run the placement and coverage on two fences at once, as in my multi-fence work
 - [ ] **A point that walks around the border:** anchor the grid to points along the fence and vary the twist at each one, instead of only scoring the border strip
@@ -223,6 +225,13 @@ Done so far: hexagon grid and placement search, no-go zones from segmentation, s
 - S. Bochkarev and S. L. Smith, "On minimizing turns in robot coverage path planning," *IEEE International Conference on Automation Science and Engineering (CASE)*, 2016.
 - J. H. Holland, *Adaptation in Natural and Artificial Systems*, University of Michigan Press, 1975. (genetic algorithms)
 - N. Metropolis and S. Ulam, "The Monte Carlo method," *Journal of the American Statistical Association*, vol. 44, no. 247, pp. 335–341, 1949.
+- Kadioglu, Urtis and Papanikolopoulos, "UAV coverage using hexagonal tessellation," *27th Mediterranean Conference on Control and Automation (MED)*, 2019.
+- S.-W. Cho, J.-H. Park, H.-J. Park and S. Kim, "Multi-UAV coverage path planning based on hexagonal grid decomposition in maritime search and rescue," *Mathematics*, vol. 10, no. 1, 2022.
+- C. S. Sepúlveda and G. A. Ruz, "Critic-free deep reinforcement learning for maritime coverage path planning on irregular hexagonal grids," arXiv:2603.28385, 2026.
+- C. S. Sepúlveda and G. A. Ruz, "Benchmarking classical coverage path planning heuristics on irregular hexagonal grids for maritime coverage scenarios," arXiv:2604.15202, 2026.
+- T. Yang, X. Du, B. Zhang, X. Wang, Z. Zhang and C. Wu, "Coverage path planning based on region segmentation and path orientation optimization," *Agriculture*, vol. 15, no. 14, 1479, 2025.
+- F. A. Lara-Molina, "Optimization of coverage path planning for agricultural drones in weed-infested fields using semantic segmentation," *Agriculture*, vol. 15, no. 12, 1262, 2025.
+- P. Wu, J. Xie, Y. Liu and J. Chen, "Risk-bounded path planning for urban air mobility operations under uncertainty," arXiv:2109.04606, 2021.
 
 ## Files
 
