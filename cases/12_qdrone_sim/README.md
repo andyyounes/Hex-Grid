@@ -1,6 +1,6 @@
 # Case 12: flying the missions with a Quanser QDrone 2
 
-Each flight planned in [case 4](../04_energy_turns) (lowest-energy tour, cut into battery flights with a 20% reserve) is flown by a Quanser QDrone 2 in Quanser Interactive Labs (QLabs). The drone takes off at the base, follows the planned route around the no-go zones, hovers at each hexagon centre on its first visit, flies back and lands. Every flight is logged, and the flight times are then fitted to the energy model to check the turn cost that case 4 assumed.
+Each flight planned in [case 4](../04_energy_turns) (lowest-energy tour, cut into battery flights with a 20% reserve) is flown by a Quanser QDrone 2 in Quanser Interactive Labs (QLabs). The drone takes off at the base and follows the planned route around the no-go zones. It comes to a full stop and hovers at each hexagon centre the first time it reaches it, then flies back and lands. A PID position controller does the flying. Every flight is logged, and the flight times are then fitted to the energy model to check the turn cost that case 4 assumed.
 
 ![Test field, flight 1](charts/kinematic_test_flight_1.gif)
 
@@ -9,24 +9,27 @@ Each flight planned in [case 4](../04_energy_turns) (lowest-energy tour, cut int
 | File | What it does |
 |---|---|
 | `qdrone_missions.py` | loads the flights, flies them in QLabs or with a stand-in drone, writes `logs/` |
+| `field_scene.py` | builds the field in the QLabs scene: fence walls, no-go blocks, base pad |
+| `controller_test.py` | P against PID: step response, wind, a whole flight |
 | `analyse.py` | fits the flight times, draws the charts and the animation |
-| `logs/<backend>_<field>/flight_XX.json` | time, position and speed every 0.05 s, plus the planned stops |
-| `analysis_<backend>.json` | fitted coefficients and the per-flight numbers |
+| `logs/<backend>_<field>/flight_XX.json` | time, position, speed and hover flag every 0.05 s, plus the planned stops |
+| `analysis_<backend>.json`, `controller_results.json` | fitted coefficients, controller numbers |
 
 ## Run
 
-Kinematic stand-in (no QLabs needed):
+Stand-in drone (no QLabs needed):
 
 ```bash
 python cases/12_qdrone_sim/qdrone_missions.py --backend kinematic
 python cases/12_qdrone_sim/analyse.py --backend kinematic
+python cases/12_qdrone_sim/controller_test.py
 ```
 
 In QLabs:
 
 1. Install Quanser's Python library (`qvl`), which comes with Quanser's QLabs resources.
-2. Open QLabs and the QDrone 2 **Plane** workspace (the open warehouse works too with a smaller `--scale`).
-3. Run one flight first, with the hexagon centres drawn on the ground:
+2. Open QLabs and the QDrone 2 **Plane** workspace. The plane has no edges, so the script builds the field on it, centred on the origin: the fence as low grey walls, each no-go hexagon as a raised red block, and the base as a dark pad. The field image itself can't be laid on the ground through the Python API, so these shapes stand in for it.
+3. Run one flight first:
 
 ```bash
 python cases/12_qdrone_sim/qdrone_missions.py --backend qlabs --field test_field --flights 1 --markers
@@ -36,37 +39,55 @@ python cases/12_qdrone_sim/analyse.py --backend qlabs
 
 | Option | Default | What it does |
 |---|---|---|
-| `--scale` | 0.25 | metres per field unit; a hexagon is then 1 m across |
+| `--scale` | 0.25 | metres per field unit; a hexagon is then 1 m across, the test field 15 × 15 m, the real field 20 × 20 m |
 | `--altitude` | 1.5 | flight height in metres |
 | `--speed` | 1.0 | top speed in m/s |
 | `--hover` | 1.0 | seconds at each hexagon centre |
+| `--controller` | pid | `pid`, or `p` for proportional only |
+| `--stop-all` | off | also stop at the centres it flies past a second time on a detour |
+| `--wind` | 0 0 | stand-in only: steady wind in m/s (x y) |
 | `--flights` | all | fly only the first N flights |
-| `--markers` | off | green discs at free hexagon centres, red at no-go ones |
+| `--markers` | off | also put small green discs on the free hexagon centres |
 | `--camera` | overhead | QLabs view: `overhead` or `trailing` |
 
-The QLabs backend uses the QDrone 2 API: `spawn_id` to place the drone, `set_velocity_and_request_state` to send a velocity and read back position, yaw, velocity and collisions, `set_transform_and_dynamics` to reset it to the base before each flight, and `possess` for the camera ([QDrone 2 library](https://qlabs.quanserdocs.com/en/latest/Objects/qdrone2_library.html)). The markers use `QLabsBasicShape` with collisions switched off, so the drone flies through them.
+The QLabs backend uses the QDrone 2 API: `spawn_id` to place the drone, `set_velocity_and_request_state` to send a velocity and read back position, yaw, velocity and collisions, `set_transform_and_dynamics` to reset it to the base before each flight, and `possess` for the camera ([QDrone 2 library](https://qlabs.quanserdocs.com/en/latest/Objects/qdrone2_library.html)). The scene uses `QLabsBasicShape` (cubes for walls, cylinders for blocks and pads).
 
 ## Controller
 
-The drone holds yaw at 0, so its body frame lines up with the world frame. At every step (0.05 s) it reads its position $p$ and flies toward the next target $w$:
+Two loops, as on a real quadrotor. The inner loop (attitude and velocity) is the QDrone 2's own flight controller in QLabs. The outer loop is ours: a PID position controller that turns the position error $e = w - p$ into a velocity command. The drone holds yaw at 0 throughout.
+
+At a stop point:
 
 $$
-v_{\text{cmd}} =
-\begin{cases}
-v_{\max}\,\min\!\left(1, \dfrac{\lVert w-p\rVert}{r_{\text{slow}}}\right)\dfrac{w-p}{\lVert w-p\rVert} & \text{if it stops or turns more than } 20^\circ \text{ at } w \\[2ex]
-v_{\max}\,\dfrac{w-p}{\lVert w-p\rVert} & \text{if it passes straight through}
-\end{cases}
+v_{\text{cmd}} = K_p\,e + K_i \int e\,dt - K_d\,v, \qquad K_p = 2.0,\; K_i = 1.0,\; K_d = 0.3
 $$
 
-$v_{\text{cmd}}$ is turned into the body frame with the measured yaw $\psi$ before it is sent:
+with the derivative taken on the measured velocity $v$, so a new waypoint doesn't cause a kick. Between stops, where the route only bends slightly, the drone flies at full speed toward the next point: $v_{\text{cmd}} = v_{\max}\,(w-p)/\lVert w-p\rVert$. The command is capped at $v_{\max}$ and rotated into the body frame with the measured yaw, $v_{\text{body}} = R_z(-\psi)\,v_{\text{cmd}}$.
+
+**Anti-windup.** The integral only runs while the drone is within 0.4 m of the point, slower than 0.3 m/s and not capped. It carries over from one waypoint to the next, since the wind does too.
+
+**What counts as a stop.** The drone must be within 8 cm of the hexagon centre and slower than 0.1 m/s. It then holds the point under the same controller for the hover time. It stops at every hexagon centre on its first visit, at every bend sharper than 20°, and at take-off and landing. With `--stop-all` it also stops at centres it only passes again.
+
+**Tuning.** The stand-in drone's velocity follows the command with a lag, $\tau\,\dot v = v_{\text{cmd}} - v$ with $\tau = 0.35$ s, and an acceleration limit of 1.5 m/s². Closing the loop with $v_{\text{cmd}} = K_p e - K_d v$ gives
 
 $$
-v_{\text{body}} = R_z(-\psi)\,v_{\text{cmd}}
+\tau\,\ddot e + (1 + K_d)\,\dot e + K_p\,e = 0, \qquad \omega_n = \sqrt{K_p/\tau}, \qquad \zeta = \frac{1 + K_d}{2\sqrt{K_p\,\tau}}
 $$
 
-A target counts as reached within 8 cm (24 cm when passing through). Each leg times out after 120 s, and that flight is then marked not completed.
+With $K_p = 2$, P alone has $\zeta = 0.60$, and $K_d = 0.3$ raises it to 0.78. Because of the acceleration limit, the final gains came from a grid search on the step response with and without wind. Under P control a steady wind $w$ leaves an offset $e_{ss} = w / K_p$. That is more than the 8 cm a stop needs once $w > 0.16$ m/s, and the integral term removes it.
 
-The kinematic stand-in is a point mass with the same velocity input, top speed $v_{\max}$ and acceleration limit $a_{\max} = 1.5$ m/s².
+## P against PID
+
+![Step response](charts/controller_1_step.png)
+
+![Wind](charts/controller_2_wind.png)
+
+![Whole flight](charts/controller_3_mission.png)
+
+| | Overshoot (2 m move) | Settles within 5 cm | Offset in 0.4 m/s wind | Test field flight 1, calm | Same, 0.4 m/s wind |
+|---|---|---|---|---|---|
+| P | 6.8 cm | 3.4 s | 20 cm | 125 s, overshoot 6.4 cm, drift while hovering 6.8 cm | never completes a stop |
+| PID | 1.6 cm | 2.7 s | 0 cm | 130 s, overshoot 0.9 cm, drift while hovering 1.9 cm | 137 s, all 46 stops |
 
 ## Fitting the energy model
 
@@ -76,7 +97,7 @@ $$
 T = a\,L + b\,\Theta + c\,S + d
 $$
 
-gives the time cost of one radian of turning next to the time cost of one metre, so the simulated turn cost in field units is
+gives the time cost of one radian of turning next to the time cost of one metre. The simulated turn cost in field units is therefore
 
 $$
 \beta_{\text{sim}} = \frac{b / a}{\text{scale}}
@@ -84,27 +105,27 @@ $$
 
 which can be set against the $\beta = 2$ used in case 4 ($E = L + \beta\,\Theta$).
 
-## Results with the kinematic stand-in
+## Results with the stand-in drone (PID, no wind)
 
-All 23 flights (8 on the test field, 15 on the real field) finished with no collisions. The flown paths were 0.4 to 1.6 m shorter than planned, because the drone cuts each corner it passes through.
+All 23 flights (8 on the test field, 15 on the real field) finished with no collisions. Each took 79 to 132 s, and the drone came to a full stop at every hexagon centre. Overshoot past a stop was at most 1.4 cm, and drift while hovering at most 3.4 cm. The flown distance was 0.3 to 0.6 m more than planned, from braking and settling at each stop.
 
 ![Time model](charts/kinematic_flights_1_time_model.png)
 
 | Term | Fitted value |
 |---|---|
-| per metre, $a$ | 1.85 s |
-| per radian of turning, $b$ | 0.13 s |
-| per stop, $c$ | 2.27 s (1 s of it is the hover) |
-| constant, $d$ | 0.5 s |
-| fit, $R^2$ | 0.97 |
-| $\beta_{\text{sim}}$ | 0.28 field units per radian |
+| per metre, $a$ | 1.46 s |
+| per radian of turning, $b$ | 0.11 s |
+| per stop, $c$ | 1.77 s (1 s of it is the hover) |
+| constant, $d$ | 0.2 s |
+| fit, $R^2$ | 0.99 |
+| $\beta_{\text{sim}}$ | 0.30 field units per radian |
 
-For this stand-in a turn costs far less than the $\beta = 2$ that case 4 assumed. That is expected: the stand-in already slows down at every stop and sharp turn, so the time a turn costs mostly shows up in $c$, and it has no drag or tilt dynamics. The QLabs run gives the number that matters, since the QDrone 2 model has to tilt to brake and accelerate. If it also comes out well below 2, case 4 should be rerun with the fitted $\beta$.
+For this stand-in a turn costs far less than the $\beta = 2$ that case 4 assumed. That's expected: the drone already brakes at every stop and sharp bend, so the time a turn costs mostly shows up in $c$. The QLabs run gives the number that matters, since the QDrone 2 model has to tilt to brake and accelerate. If it also comes out well below 2, case 4 should be rerun with the fitted $\beta$, or with an energy model that charges each stop instead of each radian.
 
 ![Test field, flight 1](charts/kinematic_flights_2_test_flight_1.png)
 
 ## Limitations
 
-- The QLabs backend is written from Quanser's documentation and has not been run here, since QLabs needs a licence and runs on a local computer.
+- The QLabs backend is written from Quanser's documentation and checked against a stand-in for the `qvl` calls, but it hasn't been run in QLabs here, since QLabs needs a licence and runs on a local computer. The PID gains were tuned on the stand-in and may need retuning on the QDrone 2.
 - Time stands in for battery use. QLabs does not report battery charge for the QDrone 2, so energy is measured as flight time.
-- The field is flat, with no wind and no obstacles; no-go zones are only markers on the ground.
+- The field is flat. The wind in the stand-in is steady, with no gusts.

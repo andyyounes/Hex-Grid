@@ -37,7 +37,8 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/09_two_fences`](cases/09_two_fences) | two fenced fields: one shared grid against a grid per field, one tour over both |
 | [`cases/10_rl_placement`](cases/10_rl_placement) | reinforcement learning (REINFORCE) for grid placement, against grid search, Monte Carlo and GA |
 | [`cases/11_mission_export`](cases/11_mission_export) | every flight as a QGroundControl plan and an ArduPilot waypoint file, ready for SITL and Gazebo |
-| [`cases/12_qdrone_sim`](cases/12_qdrone_sim) | every flight flown by a Quanser QDrone 2 in QLabs (or a stand-in drone), with the flight times fitted to the energy model |
+| [`cases/12_qdrone_sim`](cases/12_qdrone_sim) | every flight flown by a Quanser QDrone 2 in QLabs (or a stand-in drone) with a PID position controller, stopping at each hexagon centre; flight times fitted to the energy model |
+| [`cases/13_multi_drone`](cases/13_multi_drone) | 2 to 4 QDrones flying the flights at once, kept apart by planned departure times and height layers |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -60,6 +61,9 @@ python cases/plot_new_cases.py                            # charts for cases 5-1
 python cases/11_mission_export/export_missions.py         # mission files
 python cases/12_qdrone_sim/qdrone_missions.py --backend kinematic   # or --backend qlabs with QLabs open
 python cases/12_qdrone_sim/analyse.py --backend kinematic
+python cases/12_qdrone_sim/controller_test.py            # P against PID
+python cases/13_multi_drone/coordinate.py                 # several drones at once
+python cases/13_multi_drone/plot_fleet.py
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
 ```
@@ -287,11 +291,16 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [x] **Limitations section** (above)
 - [ ] **Simulation with a Quanser QDrone 2 in QLabs** ([case 12](cases/12_qdrone_sim))
   - [x] Script that flies every planned flight and logs time, position and collisions
+  - [x] Build the field in the QLabs scene: fence walls, no-go blocks, base pad
+  - [x] PID position controller that stops at every hexagon centre and holds it against wind
   - [x] Test it with a stand-in drone: 23 of 23 flights finished, no collisions
   - [x] Fit flight time to length, turning and stops, to check the turn cost of 2 per radian
-  - [ ] Run it in QLabs on my computer and fit the QDrone 2's own turn cost
+  - [ ] Run it in QLabs on my computer, retune the PID if needed, and fit the QDrone 2's own turn cost
   - [ ] Rerun case 4 with that turn cost if it differs from 2
   - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
+- [x] **Several drones at once** ([case 13](cases/13_multi_drone)): height layers keep every pair at least 1 m apart, and three drones cover the real field in 11.3 min instead of 33.2
+  - [ ] Fly the fleet in QLabs
+  - [ ] Hand a drone's remaining hexagons to the others when it has to land early
 - [ ] **Simulation in Gazebo** (other option)
   - [x] Choose the stack: ArduPilot SITL with Gazebo, since the mission files load in it and in QGroundControl
   - [x] Turn hexagon centres into GPS waypoints ([case 11](cases/11_mission_export))
@@ -303,7 +312,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [ ] Separate "partly no-go" from "unsure" in the no-go probability (a calibrated segmentation model)
 - [ ] Wind: legs cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in Alyassi et al.)
 - [ ] Hexagon size from the camera footprint (flight height and field of view)
-- [ ] Several drones sharing a few charging pads, a scheduling problem (see DClEVerNet for a learning-based approach)
+- [ ] Several drones sharing fewer charging pads than drones, a scheduling problem (see DClEVerNet for a learning-based approach)
 
 ## References
 
@@ -338,6 +347,9 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - M. Stoer and F. Wagner, "A simple min-cut algorithm," *Journal of the ACM*, vol. 44, no. 4, pp. 585–591, 1997. (finding violated subtour constraints)
 - Q. Huangfu and J. A. J. Hall, "Parallelizing the dual revised simplex method," *Mathematical Programming Computation*, vol. 10, pp. 119–142, 2018. (HiGHS solver)
 - R. J. Williams, "Simple statistical gradient-following algorithms for connectionist reinforcement learning," *Machine Learning*, vol. 8, pp. 229–256, 1992. (REINFORCE)
+- K. J. Åström and R. M. Murray, *Feedback Systems: An Introduction for Scientists and Engineers*, Princeton University Press, 2008. (PID control, anti-windup)
+- M. Erdmann and T. Lozano-Pérez, "On multiple moving objects," *Algorithmica*, vol. 2, pp. 477–521, 1987. (prioritized planning)
+- R. L. Graham, "Bounds on multiprocessing timing anomalies," *SIAM Journal on Applied Mathematics*, vol. 17, no. 2, pp. 416–429, 1969. (LPT scheduling)
 
 ## Files
 
@@ -348,7 +360,8 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `make_visuals.py` | interactive page `index.html` |
 | `run_cases.py` | runs cases 1-4 into `cases/`, drawing the honeycomb over each field |
 | `cases/05_exact_solver/exact_tsp.py` … `cases/11_mission_export/export_missions.py` | one script per case 5-11 |
-| `cases/12_qdrone_sim/qdrone_missions.py`, `cases/12_qdrone_sim/analyse.py` | QDrone 2 flights in QLabs or with a stand-in drone, and the fit of flight time |
+| `cases/12_qdrone_sim/qdrone_missions.py`, `field_scene.py`, `controller_test.py`, `analyse.py` | QDrone 2 flights in QLabs or with a stand-in drone, the QLabs field scene, P against PID, and the fit of flight time |
+| `cases/13_multi_drone/coordinate.py`, `plot_fleet.py` | several drones at once: flight sharing, departure delays, height layers, safety hold |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |
 | `demo/index.html`, `demo/template.html`, `demo/build_demo.py` | the browser demo, its source and the script that embeds the example fields |
 | `test_3_anim(works).py`, `test_12(works).py` | earlier fence-fitting experiments |

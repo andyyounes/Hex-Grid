@@ -6,18 +6,22 @@ is flown waypoint by waypoint: take off at the base, follow the planned route (w
 around no-go zones), hover at each hexagon centre on its first visit, return and land.
 
 Two backends share the same controller:
-  --backend qlabs      a QDrone 2 in QLabs (open the Plane or Open Warehouse workspace first;
+  --backend qlabs      a QDrone 2 in QLabs (open the QDrone 2 Plane workspace first; the script builds the fence and no-go zones;
                        needs Quanser's qvl Python library and a QLabs licence)
-  --backend kinematic  a simple point-mass drone with speed and acceleration limits, to test the
-                       controller and the analysis without QLabs
+  --backend kinematic  a stand-in drone: point mass whose velocity follows the command with a first-order
+                       lag (tau) and an acceleration limit, optionally pushed by a steady wind
 
-Controller (both backends): the drone holds yaw at 0, so its body frame lines up with the world
-frame. Each step it measures its position p and flies toward the current target w with
+Controller (both backends): the drone holds yaw at 0. A PID position controller (outer loop) turns
+the position error e = w - p into a velocity command; the drone's own flight controller (inner loop:
+QLabs' QDrone 2 model, or the stand-in's velocity lag) follows that command:
 
-    v_cmd = v_max * min(1, |w - p| / r_slow) * (w - p) / |w - p|      (slow down where it must stop or turn)
-    v_cmd = v_max * (w - p) / |w - p|                                   (pass straight through)
+    v_cmd = Kp e + Ki ∫ e dt - Kd v                     (stop points; Kp 2.0, Ki 1.0, Kd 0.3; D on measured velocity)
+    v_cmd = v_max (w - p) / |w - p|                         (points it passes straight through)
 
-and rotates v_cmd into the body frame with the measured yaw before sending it.
+|v_cmd| is capped at v_max, and the integral only runs within 0.4 m of the point, below 0.3 m/s and
+while the command is not capped (anti-windup). A stop counts as reached once the drone is within 8 cm and slower than
+0.1 m/s; it then holds the point under the same controller for the hover time. --controller p drops the
+I and D terms. v_cmd is rotated into the body frame with the measured yaw before it is sent.
 The log of every flight (time, position, speed, collisions) goes to logs/<field>/flight_XX.json.
 analyse.py then fits the flight times to the energy model of case 4.
 
@@ -31,7 +35,11 @@ import math
 import os
 import time
 
+import sys
+
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -68,13 +76,16 @@ def load_missions(field, scale):
 # --------------------------------------------------------------------------- backends
 
 class KinematicDrone:
-    """Point mass with a speed limit and an acceleration limit; perfect sensing."""
+    """Stand-in quadrotor: velocity follows the command with lag tau and an acceleration limit, plus wind."""
 
-    def __init__(self, a_max=1.5):
+    realtime = False
+
+    def __init__(self, a_max=1.5, tau=0.35, wind=(0.0, 0.0)):
         self.p = np.zeros(3)
         self.v = np.zeros(3)
         self.yaw = 0.0
-        self.a_max = a_max
+        self.a_max, self.tau = a_max, tau
+        self.wind = np.array([wind[0], wind[1], 0.0])
 
     def start(self, x, y):
         self.p = np.array([x, y, 0.0])
@@ -83,13 +94,15 @@ class KinematicDrone:
     def step(self, v_body, dt):
         c, s = math.cos(self.yaw), math.sin(self.yaw)
         v_world = np.array([c * v_body[0] - s * v_body[1], s * v_body[0] + c * v_body[1], v_body[2]])
-        dv = v_world - self.v
+        dv = (v_world - self.v) * (min(1.0, dt / self.tau) if self.tau > 0 else 1.0)
         n = np.linalg.norm(dv)
         if n > self.a_max * dt:
             dv *= self.a_max * dt / n
         self.v += dv
-        self.p += self.v * dt
-        return self.p.copy(), self.yaw, self.v.copy(), False
+        drift = self.wind if self.p[2] > 0.1 else 0.0
+        self.p += (self.v + drift) * dt
+        self.p[2] = max(self.p[2], 0.0)
+        return self.p.copy(), self.yaw, self.v + drift, False
 
     def stop(self):
         pass
@@ -98,36 +111,23 @@ class KinematicDrone:
 class QLabsDrone:
     """A QDrone 2 in Quanser Interactive Labs, through Quanser's qvl library."""
 
-    def __init__(self, markers=None, marker_radius=0.2, camera="trailing"):
+    realtime = True
+
+    def __init__(self, field=None, scale=0.25, free_markers=False, camera="overhead", base=(0.0, 0.0)):
         from qvl.qlabs import QuanserInteractiveLabs
         from qvl.qdrone2 import QLabsQDrone2
         self.qlabs = QuanserInteractiveLabs()
         if not self.qlabs.open("localhost"):
-            raise SystemExit("Could not connect to QLabs. Open QLabs, pick the QDrone 2 Plane or Open Warehouse "
-                             "workspace, then run this again.")
+            raise SystemExit("Could not connect to QLabs. Open QLabs, pick the QDrone 2 Plane workspace, "
+                             "then run this again.")
         self.qlabs.destroy_all_spawned_actors()
+        if field:
+            import field_scene
+            print(f"placed {field_scene.build_scene(self.qlabs, field, scale, pads=[base], free_markers=free_markers)} shapes")
         self.drone = QLabsQDrone2(self.qlabs)
-        self.drone.spawn_id(actorNumber=0, location=[0, 0, 0], rotation=[0, 0, 0], waitForConfirmation=True)
+        self.drone.spawn_id(actorNumber=0, location=[base[0], base[1], 0], rotation=[0, 0, 0], waitForConfirmation=True)
         self.camera = {"trailing": self.drone.VIEWPOINT_TRAILING, "overhead": self.drone.VIEWPOINT_OVERHEAD}[camera]
         self.drone.possess(self.camera)
-        if markers:
-            self._markers(markers, marker_radius)
-
-    def _markers(self, markers, r):
-        """Flat discs on the ground at the hexagon centres: green = free, red = no-go."""
-        try:
-            from qvl.basic_shape import QLabsBasicShape
-        except ImportError:
-            return
-        for k, (x, y, nogo) in enumerate(markers):
-            try:
-                s = QLabsBasicShape(self.qlabs)
-                s.spawn_id(actorNumber=k + 1, location=[x, y, 0.005], rotation=[0, 0, 0],
-                           scale=[r, r, 0.01], configuration=QLabsBasicShape.SHAPE_CYLINDER, waitForConfirmation=False)
-                s.set_material_properties(color=[0.85, 0.15, 0.15] if nogo else [0.2, 0.7, 0.45], waitForConfirmation=False)
-                s.set_enable_collisions(False, waitForConfirmation=False)
-            except Exception:
-                return
 
     def start(self, x, y):
         self.drone.set_transform_and_dynamics(location=[x, y, 0], rotation=[0, 0, 0], enableDynamics=True)
@@ -137,7 +137,6 @@ class QLabsDrone:
         out = self.drone.set_velocity_and_request_state(motorsEnabled=True, velocity=list(map(float, v_body)),
                                                         orientation=[0, 0, 0])
         status, loc, ori, _, vel, _, collision = out[:7]
-        time.sleep(dt)
         return np.array(loc, float), float(ori[2]), np.array(vel, float), bool(collision)
 
     def stop(self):
@@ -158,48 +157,145 @@ def turn_at(pts, k):
     return math.acos(max(-1.0, min(1.0, (u[0] * w[0] + u[1] * w[1]) / (nu * nw))))
 
 
-def fly(drone, flight, alt, v_max, hover_s, dt, r_slow, accept, timeout):
-    pts = flight["points"]
-    drone.start(pts[0][0], pts[0][1])
-    log = []
-    t = 0.0
-    p, yaw, v, hit = drone.step([0, 0, 0], dt)
-    collisions = 0
+class PID:
+    """Position controller: velocity command from position error, with anti-windup.
 
-    def go(target, must_stop):
-        nonlocal p, yaw, v, t, hit, collisions
-        start_t = t
-        while t - start_t < timeout:
+    The integral only runs close to the point (|e| < i_zone), while the drone is nearly still (|v| < v_int)
+    and while the command is not capped, so it learns the steady push of the wind without winding up
+    during the approach. It is kept from one waypoint to the next, since the wind is too.
+    Gains tuned on the stand-in drone (step response with and without a 0.4 m/s side wind)."""
+
+    def __init__(self, kp=2.0, ki=1.0, kd=0.3, i_zone=0.4, v_int=0.3, i_max=1.0):
+        self.kp, self.ki, self.kd, self.i_zone, self.v_int, self.i_max = kp, ki, kd, i_zone, v_int, i_max
+        self.i = np.zeros(3)
+
+    def reset(self):
+        pass
+
+    def __call__(self, err, v, dt, v_max):
+        u = self.kp * err - self.kd * v + self.ki * self.i
+        n = float(np.linalg.norm(u))
+        if n > v_max:
+            u *= v_max / n
+        elif self.ki and np.linalg.norm(err) < self.i_zone and np.linalg.norm(v) < self.v_int:
+            self.i = np.clip(self.i + err * dt, -self.i_max, self.i_max)
+        return u
+
+
+def make_controller(kind):
+    return PID() if kind == "pid" else PID(ki=0.0, kd=0.0)
+
+
+class Pilot:
+    """Waypoint follower for one flight: take off at the pad, fly the route, stop and hover at new hexagon centres,
+    land at the pad."""
+
+    def __init__(self, points, alt, v_max, hover_s, pad=None, controller="pid", stop_all=False, accept=0.08,
+                 v_stop=0.1, timeout=120.0, dt=0.05):
+        pad = tuple(pad) if pad is not None else tuple(points[0][:2])
+        route = [(pad[0], pad[1], False)] + list(points[1:-1]) + [(pad[0], pad[1], False)]
+        self.targets = [((pad[0], pad[1], alt), True, 0.0)]                      # climb
+        for k in range(1, len(route)):
+            x, y, hover = route[k]
+            stop = stop_all or hover or k == len(route) - 1 or turn_at(route, k) > math.radians(20)
+            self.targets.append(((x, y, alt), stop, hover_s if hover else 0.0))
+        self.targets.append(((pad[0], pad[1], 0.05), True, 0.0))               # land
+        self.v_max, self.accept, self.v_stop, self.timeout, self.dt = v_max, accept, v_stop, timeout, dt
+        self.ctrl = make_controller(controller)
+        self.i, self.hold_until, self.leg_start, self.done, self.failed = 0, None, None, False, False
+        self.near_since = None
+        self.stats = []              # per stop: settle time (s), largest error while hovering (m), overshoot (m)
+        self._hover_err = 0.0
+        self._overshoot = 0.0
+
+    @property
+    def hovering(self):
+        return self.hold_until is not None
+
+    def command(self, p, t, v=None):
+        """World-frame velocity command for position p and measured velocity v at time t."""
+        v = np.zeros(3) if v is None else np.asarray(v, float)
+        while not self.done:
+            if self.leg_start is None:
+                self.leg_start = t
+            target, stop, hover = self.targets[self.i]
             err = np.array(target) - p
-            d = np.linalg.norm(err)
-            if d < (accept if must_stop else 3 * accept):
-                return True
-            speed = v_max * (min(1.0, d / r_slow) if must_stop else 1.0)
-            v_world = err / d * min(speed, max(0.15, d / dt))
-            c, s = math.cos(-yaw), math.sin(-yaw)
-            v_body = [c * v_world[0] - s * v_world[1], s * v_world[0] + c * v_world[1], v_world[2]]
-            p, yaw, v, hit = drone.step(v_body, dt)
-            collisions += int(hit)
-            t += dt
-            log.append([round(t, 3), *map(lambda q: round(float(q), 3), p), round(float(np.linalg.norm(v[:2])), 3)])
-        return False
+            d = float(np.linalg.norm(err))
+            if self.hold_until is not None:                                     # hold the point for the photo
+                self._hover_err = max(self._hover_err, d)
+                if t < self.hold_until:
+                    return self.ctrl(err, v, self.dt, self.v_max)
+                self.stats.append((self.settle, self._hover_err, self._overshoot))
+                self.hold_until = None
+                self._next(t)
+                continue
+            if not stop:
+                if d < 3 * self.accept:
+                    self._next(t)
+                    continue
+                return err / d * self.v_max
+            if d < 0.25:
+                if self.near_since is None:
+                    self.near_since = t
+                if self.i > 0:                                                  # distance past the point
+                    prev = np.array(self.targets[self.i - 1][0])
+                    u = np.array(target) - prev
+                    if np.linalg.norm(u) > 1e-6:
+                        self._overshoot = max(self._overshoot, float(-(err @ u) / np.linalg.norm(u)))
+            if d < self.accept and float(np.linalg.norm(v[:2])) < self.v_stop:
+                self.settle = t - (self.near_since if self.near_since is not None else t)
+                if hover > 0:
+                    self.hold_until = t + hover
+                    self._hover_err = d
+                    continue
+                self.stats.append((self.settle, 0.0, self._overshoot))
+                self._next(t)
+                continue
+            if t - self.leg_start > self.timeout:
+                self.failed = True
+                self._next(t)
+                continue
+            return self.ctrl(err, v, self.dt, self.v_max)
+        return np.zeros(3)
 
-    ok = go([pts[0][0], pts[0][1], alt], True)                             # take off
-    for k in range(1, len(pts)):
-        x, y, hover = pts[k]
-        must_stop = hover or k == len(pts) - 1 or turn_at(pts, k) > math.radians(20)
-        ok &= go([x, y, alt], must_stop)
-        if hover:
-            end = t + hover_s
-            while t < end:                                                  # hold position for the photo
-                p, yaw, v, hit = drone.step([0, 0, 0], dt)
-                t += dt
-                log.append([round(t, 3), *map(lambda q: round(float(q), 3), p), round(float(np.linalg.norm(v[:2])), 3)])
-    ok &= go([pts[-1][0], pts[-1][1], 0.05], True)                         # land
+    def _next(self, t):
+        self.i += 1
+        self.leg_start = t
+        self.near_since = None
+        self._overshoot = 0.0
+        self.ctrl.reset()
+        if self.i >= len(self.targets):
+            self.done = True
+
+
+def to_body(v_world, yaw):
+    c, s = math.cos(-yaw), math.sin(-yaw)
+    return [c * v_world[0] - s * v_world[1], s * v_world[0] + c * v_world[1], v_world[2]]
+
+
+def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop_all=False):
+    pilot = Pilot(flight["points"], alt, v_max, hover_s, pad=pad, controller=controller, stop_all=stop_all, dt=dt)
+    start = pad if pad is not None else flight["points"][0][:2]
+    drone.start(start[0], start[1])
+    p, yaw, v, hit = drone.step([0, 0, 0], dt)
+    t, log, collisions = 0.0, [], 0
+    while not pilot.done:
+        tick = time.time()
+        p, yaw, v, hit = drone.step(to_body(pilot.command(p, t, v), yaw), dt)
+        collisions += int(hit)
+        t += dt
+        log.append([round(t, 3), *(round(float(q), 3) for q in p), round(float(np.linalg.norm(v[:2])), 3),
+                    int(pilot.hovering)])
+        if drone.realtime:
+            time.sleep(max(0.0, dt - (time.time() - tick)))
     drone.stop()
     flown = sum(math.dist(a[1:3], b[1:3]) for a, b in zip(log, log[1:]))
-    return {"completed": bool(ok), "time_s": round(t, 2), "flown_m": round(flown, 2), "collisions": collisions,
-            "log": log}
+    st = np.array(pilot.stats) if pilot.stats else np.zeros((1, 3))
+    hov = np.array([s for s in pilot.stats if s[1] > 0]) if any(s[1] > 0 for s in pilot.stats) else np.zeros((1, 3))
+    return {"completed": not pilot.failed, "time_s": round(t, 2), "flown_m": round(flown, 2),
+            "collisions": collisions, "stops_made": len(pilot.stats),
+            "settle_s_mean": round(float(st[:, 0].mean()), 3), "overshoot_m_max": round(float(st[:, 2].max()), 3),
+            "hover_error_m_max": round(float(hov[:, 1].max()), 3), "log": log}
 
 
 def main():
@@ -211,8 +307,12 @@ def main():
     ap.add_argument("--altitude", type=float, default=1.5)
     ap.add_argument("--speed", type=float, default=1.0, help="top speed, m/s")
     ap.add_argument("--hover", type=float, default=1.0, help="seconds at each hexagon centre")
-    ap.add_argument("--markers", action="store_true", help="QLabs: draw the hexagon centres on the ground")
+    ap.add_argument("--markers", action="store_true", help="QLabs: also mark free hexagon centres with green discs "
+                    "(the fence and red no-go blocks are always built)")
     ap.add_argument("--camera", choices=["trailing", "overhead"], default="overhead")
+    ap.add_argument("--controller", choices=["pid", "p"], default="pid")
+    ap.add_argument("--stop-all", action="store_true", help="also stop at centres it flies past a second time")
+    ap.add_argument("--wind", type=float, nargs=2, default=[0.0, 0.0], help="stand-in only: steady wind, m/s (x y)")
     a = ap.parse_args()
     dt = 0.05
     fields = ["test_field", "real_field"] if a.field == "both" else [a.field]
@@ -221,22 +321,22 @@ def main():
         flights, markers, hex_r = load_missions(field, a.scale)
         if a.flights:
             flights = flights[:a.flights]
-        drone = QLabsDrone(markers if a.markers else None, hex_r * 0.25, a.camera) if a.backend == "qlabs" \
-            else KinematicDrone()
+        drone = QLabsDrone(field, a.scale, a.markers, a.camera, flights[0]["points"][0][:2]) if a.backend == "qlabs" else KinematicDrone(wind=a.wind)
         out_dir = os.path.join(HERE, "logs", f"{a.backend}_{field}")
         os.makedirs(out_dir, exist_ok=True)
         rows = []
         for i, fl in enumerate(flights, start=1):
-            res = fly(drone, fl, a.altitude, a.speed, a.hover, dt, r_slow=max(0.3, a.speed), accept=0.08,
-                      timeout=120)
+            res = fly(drone, fl, a.altitude, a.speed, a.hover, dt, controller=a.controller, stop_all=a.stop_all)
             res.update({k: fl[k] for k in ("planned_length_m", "planned_energy", "stops")})
             res["points"] = fl["points"]
             with open(os.path.join(out_dir, f"flight_{i:02d}.json"), "w") as f:
                 json.dump(res, f)
             rows.append({k: res[k] for k in ("completed", "time_s", "flown_m", "collisions", "planned_length_m",
-                                             "planned_energy", "stops")})
+                                             "planned_energy", "stops", "stops_made", "settle_s_mean",
+                                             "overshoot_m_max", "hover_error_m_max")})
             print(f"{field} flight {i:2d}: {res['stops']} stops, {res['time_s']:.0f} s, flown {res['flown_m']:.1f} m "
-                  f"(planned {fl['planned_length_m']:.1f} m), collisions {res['collisions']}, "
+                  f"(planned {fl['planned_length_m']:.1f} m), overshoot {100 * res['overshoot_m_max']:.0f} cm, "
+                  f"hover error {100 * res['hover_error_m_max']:.0f} cm, collisions {res['collisions']}, "
                   f"{'done' if res['completed'] else 'NOT completed'}")
         if a.backend == "qlabs":
             drone.qlabs.close()

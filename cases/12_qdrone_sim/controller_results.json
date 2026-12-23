@@ -1,0 +1,58 @@
+{
+ "step": {
+  "P, no wind": {
+   "overshoot_cm": 6.8,
+   "settle_5cm_s": 3.399999999999996,
+   "final_offset_cm": 0.0
+  },
+  "PID, no wind": {
+   "overshoot_cm": 1.6,
+   "settle_5cm_s": 2.6999999999999984,
+   "final_offset_cm": 0.0
+  },
+  "P, wind 0.4 m/s": {
+   "overshoot_cm": 5.4,
+   "settle_5cm_s": null,
+   "final_offset_cm": 20.0
+  },
+  "PID, wind 0.4 m/s": {
+   "overshoot_cm": 1.4,
+   "settle_5cm_s": 5.249999999999989,
+   "final_offset_cm": 0.0
+  }
+ },
+ "mission": {
+  "P, calm": {
+   "completed": true,
+   "time_s": 124.6,
+   "stops_made": 46,
+   "settle_s_mean": 0.727,
+   "overshoot_m_max": 0.064,
+   "hover_error_m_max": 0.068
+  },
+  "PID, calm": {
+   "completed": true,
+   "time_s": 129.7,
+   "stops_made": 46,
+   "settle_s_mean": 0.801,
+   "overshoot_m_max": 0.009,
+   "hover_error_m_max": 0.019
+  },
+  "P, wind": {
+   "completed": false,
+   "time_s": 5407.4,
+   "stops_made": 1,
+   "settle_s_mean": 0.8,
+   "overshoot_m_max": 0.05,
+   "hover_error_m_max": 0.0
+  },
+  "PID, wind": {
+   "completed": true,
+   "time_s": 137.0,
+   "stops_made": 46,
+   "settle_s_mean": 0.853,
+   "overshoot_m_max": 0.011,
+   "hover_error_m_max": 0.043
+  }
+ }
+}
