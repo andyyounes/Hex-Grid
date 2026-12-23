@@ -188,6 +188,12 @@ Removed from this repo because they no longer run correctly (they stay in the gi
 
 Done so far: hexagon grid and placement search, no-go zones from segmentation, start-to-goal planners, replanning, coverage paths, battery subzones, soft no-go costs, energy and turns, emergency stops.
 
+- [ ] **TSP with integer linear programming** on a small field, to measure how far the coverage heuristics are from the true optimum (from my mentor's notes; do this before Gazebo)
+- [ ] **Second fence:** run the placement and coverage on two fences at once, as in my multi-fence work
+- [ ] **A point that walks around the border:** anchor the grid to points along the fence and vary the twist at each one, instead of only scoring the border strip
+- [ ] **Reinforcement learning for placement:** try RL as another way to choose the shift and twist, next to grid search, Monte Carlo and GA
+- [ ] **Problem formulation section:** state the placement and coverage problems in maths at the top of this README
+- [ ] **Limitations section:** the test field is generated; the turn cost (2 per radian) and the 20% reserve are assumptions; the heuristics are not yet checked against an exact solver
 - [ ] **Simulation in Gazebo** (needs research first)
   - [ ] Choose the stack: Gazebo with ArduPilot SITL or PX4 SITL, and the ROS 2 version to use
   - [ ] Build a world from the field image and its no-go zones
@@ -196,7 +202,6 @@ Done so far: hexagon grid and placement search, no-go zones from segmentation, s
   - [ ] Compare the simulated battery use with the energy model (turn cost of 2 per radian)
   - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
 - [ ] Wind: legs cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in Alyassi et al.)
-- [ ] An exact solver (integer linear programming) on small fields, to measure how far the heuristics are from optimal
 - [ ] Hexagon size from the camera footprint (flight height and field of view)
 - [ ] Several drones sharing a few charging pads, a scheduling problem (see DClEVerNet for a learning-based approach)
 
