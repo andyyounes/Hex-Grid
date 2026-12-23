@@ -184,13 +184,21 @@ Removed from this repo because they no longer run correctly (they stay in the gi
 
 `test_3_anim(works).py` and `test_12(works).py` still run and are kept as the earlier fence-fitting experiments.
 
-## Next steps
+## To-do
 
-- Wind: legs cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in Alyassi et al.).
-- An exact solver (integer linear programming) on small fields, to measure how far the heuristics are from optimal.
-- Hexagon size from the camera footprint (flight height and field of view).
-- Several drones sharing a few charging pads, a scheduling problem (see DClEVerNet for a learning-based approach).
-- Fly the chosen routes in a simulator (Gazebo with ArduPilot SITL).
+Done so far: hexagon grid and placement search, no-go zones from segmentation, start-to-goal planners, replanning, coverage paths, battery subzones, soft no-go costs, energy and turns, emergency stops.
+
+- [ ] **Simulation in Gazebo** (needs research first)
+  - [ ] Choose the stack: Gazebo with ArduPilot SITL or PX4 SITL, and the ROS 2 version to use
+  - [ ] Build a world from the field image and its no-go zones
+  - [ ] Turn hexagon centres into GPS waypoints (field units to latitude and longitude)
+  - [ ] Fly the shortest and the lowest-energy paths and log time, distance and battery
+  - [ ] Compare the simulated battery use with the energy model (turn cost of 2 per radian)
+  - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
+- [ ] Wind: legs cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in Alyassi et al.)
+- [ ] An exact solver (integer linear programming) on small fields, to measure how far the heuristics are from optimal
+- [ ] Hexagon size from the camera footprint (flight height and field of view)
+- [ ] Several drones sharing a few charging pads, a scheduling problem (see DClEVerNet for a learning-based approach)
 
 ## References
 
