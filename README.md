@@ -51,6 +51,26 @@ Options for `hex_path_planning.py`:
 
 `cases/01_test_field/index.html` opens in any browser: toggle each route, and tap a hexagon to plan A\* to it.
 
+## Why hexagons
+
+The drone's camera sees roughly a circle of radius $r$ under it, so each waypoint covers a disc. The question is how to place the discs so the whole field is seen with as few stops as possible.
+
+1. **Circles alone leave gaps.** Discs can't tile a plane, so they either leave strips unseen or overlap. What matters is the shape of the cell each disc is responsible for. Only three regular shapes tile the plane: triangles, squares and hexagons. The hexagon is the one closest to a circle.
+
+2. **Fewest waypoints for the same camera.** The largest regular cell that fits inside a disc of radius $r$ has area
+
+$$A_{\text{tri}} = \tfrac{3\sqrt{3}}{4}\,r^2 \approx 1.30\,r^2, \qquad A_{\text{square}} = 2\,r^2, \qquad A_{\text{hex}} = \tfrac{3\sqrt{3}}{2}\,r^2 \approx 2.60\,r^2$$
+
+Waypoints per unit area is $1/A$, so a hexagonal grid needs $1 - 2/2.60 \approx 23\%$ fewer stops than a square grid and half as many as a triangular one. Put another way, the covering density (disc area divided by cell area) is $\pi / 2.60 \approx 1.21$ for hexagons against $\pi/2 \approx 1.57$ for squares, so far less ground is photographed twice. The hexagonal arrangement is the thinnest possible covering of the plane by equal circles (Kershner 1939).
+
+3. **Every neighbour is the same distance away.** All six neighbours sit exactly $\sqrt{3}\,r$ away. A square grid has four neighbours at distance $s$ and four diagonal ones at $s\sqrt{2}$, which biases paths and makes "neighbour" ambiguous. Equal steps make the graph search and the coverage lower bound $n\sqrt{3}\,r$ clean.
+
+4. **Gentler turns.** Moving between hexagon neighbours turns by multiples of 60 degrees instead of 90, which matters once turns cost energy (case 4).
+
+5. **Least boundary for the area.** Hexagons divide a plane into equal cells with the shortest total edge length (the honeycomb theorem, Hales 2001), so cells hug an irregular fence and no-go boundary more closely than squares of the same area.
+
+Hexagonal grids are standard in ecology sampling and in UAV coverage for the same reasons (Birch et al. 2007; Kadioglu et al. 2019, who found hexagonal paths shorter than square-grid paths on large areas).
+
 ## How it works
 
 **Grid.** Honeycomb centres as in my earlier `Test_13`, twisted by the hexagon and grid twist angles (60 + 60 degrees), then moved over the field. Hexagons whose centre lies inside the field outline (the edge of the photo) are waypoints. Every honeycomb chart is drawn over the field it was planned on.
@@ -232,6 +252,9 @@ Done so far: hexagon grid and placement search, no-go zones from segmentation, s
 - T. Yang, X. Du, B. Zhang, X. Wang, Z. Zhang and C. Wu, "Coverage path planning based on region segmentation and path orientation optimization," *Agriculture*, vol. 15, no. 14, 1479, 2025.
 - F. A. Lara-Molina, "Optimization of coverage path planning for agricultural drones in weed-infested fields using semantic segmentation," *Agriculture*, vol. 15, no. 12, 1262, 2025.
 - P. Wu, J. Xie, Y. Liu and J. Chen, "Risk-bounded path planning for urban air mobility operations under uncertainty," arXiv:2109.04606, 2021.
+- R. Kershner, "The number of circles covering a set," *American Journal of Mathematics*, vol. 61, no. 3, pp. 665–671, 1939. (hexagonal arrangement is the thinnest covering by equal circles)
+- T. C. Hales, "The honeycomb conjecture," *Discrete & Computational Geometry*, vol. 25, pp. 1–22, 2001.
+- C. P. D. Birch, S. P. Oom and J. A. Beecham, "Rectangular and hexagonal grids used for observation, experiment and simulation in ecology," *Ecological Modelling*, vol. 206, no. 3–4, pp. 347–359, 2007.
 
 ## Files
 
