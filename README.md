@@ -1,7 +1,7 @@
 # Hex-Grid: hexagon path planning for agricultural drones
 
 A field is covered by a hexagon grid. The centre of every hexagon is a waypoint where the
-drone stops. No-go zones (lakes, steep terrain, anything the segmentation marks) remove the
+drone stops. No-go zones (shrubs, buildings, anything the segmentation marks) remove the
 hexagons they cover. On what is left, this project answers:
 
 1. **Grid placement:** how should the grid be shifted and twisted so the most hexagons fit in one path, including along the fence edge?
@@ -11,6 +11,9 @@ hexagons they cover. On what is left, this project answers:
 5. **Battery:** how should the field be split into flights when one charge is not enough?
 6. **Soft no-go costs:** how much distance should the drone spend to stay away from risky (but passable) ground?
 7. **Energy and turns:** which coverage path uses the least energy once every turn costs battery?
+8. **Emergency stops:** how many charges does the field take with a battery reserve kept for emergencies, and how far is the drone ever from a safe place to land?
+
+Both fields come from the same reference: my drone photo and its segmentation heatmap.
 
 ## Cases
 
@@ -18,10 +21,10 @@ Each case has its own folder with its results, charts and a short README.
 
 | Folder | What it tries |
 |---|---|
-| [`cases/01_test_field`](cases/01_test_field) | every planner on a generated test field (lake, ridge, custom fence) |
+| [`cases/01_test_field`](cases/01_test_field) | every planner on a generated field modelled on my drone photo (dirt roads, shrubs, a vegetation patch, a building), segmented from its colours |
 | [`cases/02_real_field`](cases/02_real_field) | every planner on a real field, read from my segmentation heatmap of a drone photo |
 | [`cases/03_soft_no_go`](cases/03_soft_no_go) | risk-weighted routes: distance against risk, on both fields |
-| [`cases/04_energy_turns`](cases/04_energy_turns) | coverage paths optimized for energy (length + turning), on both fields |
+| [`cases/04_energy_turns`](cases/04_energy_turns) | coverage paths optimized for energy (length + turning), an emergency battery reserve and safe landing spots, on both fields |
 
 ![Test field routes](cases/01_test_field/routes.png)
 
@@ -50,9 +53,9 @@ Options for `hex_path_planning.py`:
 
 ## How it works
 
-**Grid.** Honeycomb centres as in my earlier `Test_13`, twisted by the hexagon and grid twist angles (60 + 60 degrees), then moved over the field. Hexagons whose centre lies inside the fence are waypoints.
+**Grid.** Honeycomb centres as in my earlier `Test_13`, twisted by the hexagon and grid twist angles (60 + 60 degrees), then moved over the field. Hexagons whose centre lies inside the field outline (the edge of the photo) are waypoints. Every honeycomb chart is drawn over the field it was planned on.
 
-**No-go zones.** Test field: water is segmented by colour (blue clearly above red and green) and steep terrain is where the slope of the elevation map is above 0.35. Real field: red, orange and yellow in the heatmap are no-go (the old hexagon lines drawn on it are removed first). A hexagon is no-go if 30% or more of it is no-go, and an edge between two neighbouring hexagons is removed if the line between their centres crosses a no-go pixel.
+**No-go zones.** Test field: shrubs and vegetation are segmented with the excess green index $ExG = 2g - r - b$ on chromatic coordinates ($ExG > 0.08$), and the building by its red roof; dirt roads (bright, low saturation) are a soft cost, not blocked. Real field: red, orange and yellow in the heatmap are no-go (the old hexagon lines drawn on it are removed first). A hexagon is no-go if 30% or more of it is no-go, and an edge between two neighbouring hexagons is removed if the line between their centres crosses a no-go pixel.
 
 **Graph.** Free hexagon centres are nodes. Neighbouring hexagons (centres $\sqrt{3}\,r$ apart) are joined by an edge.
 
@@ -108,7 +111,7 @@ $$C(j) = \min_{i \le j,\ \text{flight}(i..j) \le B} \Big( C(i-1) + \text{flight}
 
 The base is the hexagon with the smallest worst-case distance: $b = \arg\min_a \max_c D_{ac}$.
 
-**Soft no-go cost.** With risk $\rho(p) \in [0, 1]$ (heatmap colour between cyan and yellow on the real field, slope below the hard limit on the test field), an edge costs
+**Soft no-go cost.** With risk $\rho(p) \in [0, 1]$ (heatmap colour between cyan and yellow on the real field; dirt roads and ground right next to shrubs on the test field), an edge costs
 
 $$w_\lambda(a, b) = \lVert p_a - p_b \rVert \,\big(1 + \lambda\,\bar\rho_{ab}\big), \qquad \text{exposure}(P) = \sum_{(a,b) \in P} \lVert p_a - p_b \rVert\,\bar\rho_{ab}$$
 
@@ -124,32 +127,40 @@ $$\Delta E = \Delta L + \beta\,\big(\theta'_{i-1} + \theta'_{i} + \theta'_{k} + 
 
 Headings use the straight line between consecutive stops.
 
+**Emergency stops.** A share $\sigma$ of the battery is kept back for emergencies, so every flight $F$ (base → stops → base) must satisfy
+
+$$E(F) \ \le\ (1 - \sigma)\,B$$
+
+The single lowest-energy tour is cut into flights by the same dynamic programming as above, with flight energy in place of length. A hexagon is a safe landing spot when all six neighbours are free and its risk is below 0.3. For each route, $d_{safe}(p) = \min_{s \in S} D_{ps}$ is the flight distance from stop $p$ to the nearest safe spot, and the report gives its worst case $\max_p d_{safe}(p)$ and the share of stops within one hexagon step of one.
+
 ## Which algorithm to use
 
 | Problem | Pick | Why |
 |---|---|---|
-| Grid placement | grid search | reached the best count first on both fields (136 and 404) |
-| Start to goal | A\* | same shortest route as Dijkstra with less than half of its work |
-| Replanning | D\* Lite | on the real field its repair opened 5 to 7 hexagons, against 67 to 84 for A\* from scratch |
-| Shortest coverage path | 2-opt + Or-opt from both nearest neighbour and lawnmower rows, keep the shorter | optimal on the test field, within 5% of the lower bound on the real field |
-| Lowest-energy coverage path | energy-aware 2-opt | 19 to 22% less energy than the shortest path |
-| Risky ground | A\* with $\lambda \approx 3$ | on the test field, 6% more distance for 32% less risk |
-| Battery | sweep subzones | fewest charges on both fields |
+| Grid placement | run grid search and the GA together | the GA found the most on the test field (235), grid search on the real field (404) |
+| Start to goal | A\* | same shortest route as Dijkstra with less than half of its work (D\* Lite opened even fewer on the test field) |
+| Replanning | D\* Lite | its repair opened 5 to 26 hexagons on both fields, against 67 to 93 for A\* from scratch |
+| Shortest coverage path | 2-opt + Or-opt from both nearest neighbour and lawnmower rows, keep the shorter | within 3% (test field) and 5% (real field) of the lower bound |
+| Lowest-energy coverage path | energy-aware 2-opt | 17 to 19% less energy than the shortest path |
+| Risky ground | A\* with $\lambda \approx 1$ to 10 | a route of the same length cuts the risk by 64% on the real field; on the test field 5% more distance cuts it by 39% |
+| Battery | sweep subzones, with a 20% emergency reserve in energy terms | the reserve costs 2 extra flights on the test field and 4 on the real field |
 
 ## Results at a glance
 
-| | Test field | Real field |
+| | Test field (modelled on the photo) | Real field (from the heatmap) |
 |---|---|---|
-| Free hexagons | 136 of 173 | 405 of 466 |
-| Hexagons in one path: original → optimized grid | 130 → **136** | 403 → **404** |
-| Border strip covered: original → optimized | 77.0% → 86.0% | 74.3% → 69.3% |
-| Start to goal, opened by A\* / Dijkstra | 33 / 123 | 164 / 400 |
-| Replanning, D\* Lite repair / A\* redo (1 and 7 new no-go hexagons) | 30 / 22 and 78 / 59 | 5 / 84 and 7 / 67 |
-| Shortest coverage path (lower bound) | **471.1** (471.1), optimal | **1465.3** (1403.0) |
-| Old `Test_13` method | 609.6, 4 legs over no-go zones | 1765.5, 42 legs over no-go zones |
-| Lowest-energy path: energy, length, turning | 647.1, 550.8, 2760° | 2033.1, 1590.0, 12692° |
-| Shortest path for comparison: energy, length, turning | 831.4, 471.1, 10320° | 2523.1, 1467.6, 30240° |
-| Battery flights (sweep, going around) | 3 (limit 180) | 7 (limit 250) |
+| Free hexagons | 236 of 265 | 405 of 466 |
+| Hexagons in one path: original → optimized grid | 221 → **235** | 403 → **404** |
+| Border strip covered: original → optimized | 54.9% → 69.5% | 74.3% → 69.3% |
+| Start to goal, opened by A\* / Dijkstra / D\* Lite | 103 / 234 / 52 | 164 / 400 / 164 |
+| Replanning, D\* Lite repair / A\* redo (1 and 7 new no-go hexagons) | 26 / 93 and 20 / 79 | 5 / 84 and 7 / 67 |
+| Shortest coverage path (lower bound) | **839.9** (817.5), 5 repeats | **1465.3** (1403.0), 16 repeats |
+| Old `Test_13` method | 935.5, 24 legs over no-go zones | 1765.5, 42 legs over no-go zones |
+| Lowest-energy path: energy, length, turning | 1163.8, 969.0, 5580° | 2033.1, 1590.0, 12692° |
+| Shortest path for comparison: energy, length, turning | 1394.9, 839.9, 15900° | 2523.1, 1467.6, 30240° |
+| Battery 250: flights by distance (sweep) | 4 | 7 |
+| Battery 250: flights by energy, no reserve / 20% reserve | 6 / 8 | 11 / 15 |
+| Safe landing hexagons; worst distance to one | 88; 10.4 | 145; 17.3 |
 
 Details and charts are in each case folder.
 
@@ -194,6 +205,7 @@ Removed from this repo because they no longer run correctly (they stay in the gi
 - J. E. Beasley, "Route first—cluster second methods for vehicle routing," *Omega*, vol. 11, no. 4, pp. 403–408, 1983. (splitting one tour into flights)
 - R. Alyassi, M. Khonji, A. Karapetyan, S. C.-K. Chau, K. Elbassioni and C.-M. Tseng, "Autonomous recharging and flight mission planning for battery-operated autonomous drones," *IEEE Transactions on Automation Science and Engineering*, vol. 20, no. 2, 2023. doi:10.1109/TASE.2022.3175565
 - B. Alshehhi, A. Karapetyan, K. Elbassioni, S. C.-K. Chau and M. Khonji, "DClEVerNet: deep combinatorial learning for efficient EV charging scheduling in large-scale networked facilities," *ACM e-Energy '23*, 2023. doi:10.1145/3575813.3595205
+- D. M. Woebbecke, G. E. Meyer, K. Von Bargen and D. A. Mortensen, "Color indices for weed identification under various soil, residue, and lighting conditions," *Transactions of the ASAE*, vol. 38, no. 1, pp. 259–269, 1995. (excess green index)
 - C. Di Franco and G. Buttazzo, "Energy-aware coverage path planning of UAVs," *IEEE International Conference on Autonomous Robot Systems and Competitions (ICARSC)*, pp. 111–117, 2015. (turns cost UAV energy)
 - S. Bochkarev and S. L. Smith, "On minimizing turns in robot coverage path planning," *IEEE International Conference on Automation Science and Engineering (CASE)*, 2016.
 - J. H. Holland, *Adaptation in Natural and Artificial Systems*, University of Michigan Press, 1975. (genetic algorithms)
@@ -206,6 +218,6 @@ Removed from this repo because they no longer run correctly (they stay in the gi
 | `hex_path_planning.py` | grid, segmentation, graph, all planners, placement search, battery, soft costs, energy |
 | `plot_results.py` | matplotlib charts |
 | `make_visuals.py` | interactive page `index.html` |
-| `run_cases.py` | runs all four cases into `cases/` |
+| `run_cases.py` | runs all four cases into `cases/`, drawing the honeycomb over each field |
 | `test_3_anim(works).py`, `test_12(works).py` | earlier fence-fitting experiments |
 | `Problem Statement.docx`, `Hexagon Grid.docx` | the original problem statement and notes |

@@ -25,14 +25,18 @@ COLORS = {
     "Dijkstra": "#e63946", "A*": "#1d3557", "D* Lite": "#f4a261", "BFS": "#2a9d8f",
     "Greedy best-first": "#9b5de5", "tour": "#7b2cbf",
 }
+BACKGROUND = None        # path of the field image to show faintly under the honeycomb, if any
 FLIGHT_COLORS = ["#e63946", "#2a9d8f", "#1d3557", "#f4a261", "#9b5de5", "#555555"]
 
 
 def draw_grid(ax, cells, rotation, fence):
+    if BACKGROUND and os.path.exists(BACKGROUND):
+        ax.imshow(plt.imread(BACKGROUND), extent=[0, hp.field_size, 0, hp.field_size], alpha=0.55, zorder=0)
+    free_face = "none" if BACKGROUND else "white"
     for x, y, nogo in zip(cells["x"], cells["y"], cells["nogo"]):
         vx, vy = hp.hexagon_vertices(x, y, 0.98, rotation)
-        ax.add_patch(Polygon(list(zip(vx, vy)), closed=True, facecolor="#8a8a8a" if nogo else "white",
-                             edgecolor="#c8c8c8", linewidth=0.6))
+        ax.add_patch(Polygon(list(zip(vx, vy)), closed=True, facecolor="#8a8a8a" if nogo else free_face,
+                             edgecolor="#b0b0b0", linewidth=0.6, alpha=0.85 if nogo else 1.0))
     ax.plot(list(fence["x"]) + [fence["x"][0]], list(fence["y"]) + [fence["y"][0]], "k-", linewidth=1.5)
     ax.set_aspect("equal")
     ax.set_xlim(0, hp.field_size)
@@ -294,6 +298,44 @@ def plot_energy(data, path="energy_turns.png"):
     return fig
 
 
+def plot_emergency(data, path="emergency_stops.png"):
+    """Safe landing hexagons and the energy-based flights with a 20% emergency reserve."""
+    r = data["results"]
+    em = r.get("emergency")
+    if not em:
+        return None
+    nodes, cells, fence, rot = data["nodes"], data["cells"], data["fence"], data["params"]["rotation"]
+    fig, axes = plt.subplots(1, 2, figsize=(17, 7.5))
+    ax = axes[0]
+    draw_grid(ax, cells, rot, fence)
+    for u in em["safe_landing"]:
+        vx, vy = hp.hexagon_vertices(nodes["x"][u], nodes["y"][u], 0.9, rot)
+        ax.add_patch(Polygon(list(zip(vx, vy)), closed=True, facecolor="#2a9d8f", alpha=0.35, edgecolor="none"))
+    for k, f in enumerate(em["flights_reserve_20"]):
+        draw_path(ax, nodes, f["route"], FLIGHT_COLORS[k % len(FLIGHT_COLORS)], 1.8)
+    base = r["coverage"]["base"]
+    ax.plot(nodes["x"][base], nodes["y"][base], "k*", markersize=16)
+    v = em["lowest-energy path"]
+    ax.set_title(f"Safe landing hexagons (green) and flights with a 20% reserve\n"
+                 f"{len(em['safe_landing'])} safe hexagons; worst distance to one {v['worst_to_safe']:.1f}, "
+                 f"{100 * v['stops_next_to_safe']:.0f}% of the route within one hexagon")
+    ax = axes[1]
+    labels = ["distance only\n(sweep)", "energy,\nno reserve", "energy,\n20% reserve"]
+    counts = [len(r["coverage"]["Battery subzones (go around no-go)"]), len(em["flights_reserve_0"]),
+              len(em["flights_reserve_20"])]
+    b = ax.bar(range(3), counts, color=["#bbbbbb", "#2a9d8f", "#1d3557"])
+    for rect, c in zip(b, counts):
+        ax.text(rect.get_x() + rect.get_width() / 2, rect.get_height(), str(c), ha="center", va="bottom")
+    ax.set_xticks(range(3))
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("flights (battery charges)")
+    ax.set_title(f"Flights needed with battery {em['battery_limit']:.0f}")
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+    return fig
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--show", action="store_true")
@@ -309,5 +351,6 @@ if __name__ == "__main__":
     plot_comparison(data, args.prefix + "comparison.png")
     plot_soft(data, args.prefix + "soft_no_go.png")
     plot_energy(data, args.prefix + "energy_turns.png")
+    plot_emergency(data, args.prefix + "emergency_stops.png")
     if args.show:
         plt.show()

@@ -2,7 +2,7 @@
 Hexagon grid path planning for agriculture.
 
 A field is covered by a hexagon grid. The centre of every hexagon is a waypoint.
-No-go zones (lakes, steep terrain) come from a segmentation mask of the field and
+No-go zones (vegetation, buildings) come from a segmentation of the field and
 are removed from the waypoint graph. On what is left we compare path planning
 methods:
 
@@ -42,8 +42,6 @@ pixels_per_unit = 10
 # A cell is a no-go cell if at least this share of it is no-go in the mask
 nogo_cell_fraction = 0.3
 
-# Terrain steeper than this slope (rise over run) is treated as a no-go zone
-max_slope = 0.35
 
 
 # Function to rotate points
@@ -90,18 +88,8 @@ def hexagon_vertices(cx, cy, scale=1.0, rotation=0.0):
 
 
 # ---------------------------------------------------------------------------
-# 2. Fence (custom fence 1 from Test_13, scaled to the field)
+# 2. Fence
 # ---------------------------------------------------------------------------
-
-custom_fence_1_x = [0, 5, 8, 10, 8, 5, 0, -5, -8, -10, -8, -5, 0]
-custom_fence_1_y = [15, 10, 5, 0, -5, -10, -15, -10, -5, 0, 5, 10, 15]
-
-
-def make_fence(scale=2.6, stretch_y=0.72):
-    fx = np.array(custom_fence_1_x, dtype=float) * scale + field_size / 2
-    fy = np.array(custom_fence_1_y, dtype=float) * scale * stretch_y + field_size / 2
-    return fx, fy
-
 
 def points_in_polygon(px, py, poly_x, poly_y):
     """Ray casting point-in-polygon (replaces matplotlib Path so numpy is enough)."""
@@ -122,59 +110,118 @@ def points_in_polygon(px, py, poly_x, poly_y):
 # 3. Field and segmentation of no-go zones
 # ---------------------------------------------------------------------------
 
-def make_synthetic_field(seed=7):
+# Outline of the drone photo in my segmentation heatmap, as fractions of its width and height
+REFERENCE_OUTLINE = [(0.05, 0.89), (0.13, 0.97), (0.40, 0.99), (0.93, 0.99), (0.97, 0.75), (1.0, 0.45),
+                     (0.98, 0.06), (0.86, 0.03), (0.15, 0.02), (0.0, 0.25), (0.0, 0.80)]
+
+
+def box_blur(a, k):
+    """Mean filter with a (2k+1) x (2k+1) window, using cumulative sums."""
+    p = np.pad(a.astype(float), k + 1, mode="edge")
+    c = p.cumsum(0).cumsum(1)
+    w = 2 * k + 1
+    out = c[w:, w:] - c[:-w, w:] - c[w:, :-w] + c[:-w, :-w]
+    return out[:a.shape[0], :a.shape[1]] / (w * w)
+
+
+def make_reference_field(seed=7):
     """
-    Makes a test field: an RGB image (crops, a lake) and an elevation map (a ridge).
-    Stands in for a drone orthophoto + DEM until a real field is plugged in.
+    Test field modelled on my drone photo: an irregular photo outline, dusty soil, dirt
+    roads (two joining from the left, one long diagonal at the bottom, one at the top),
+    shrubs scattered along the roads, a large vegetation patch on the right and a building.
+    Returns the RGB image, the photo footprint mask and the outline (fence) in field units.
     """
     rng = np.random.default_rng(seed)
     n = field_size * pixels_per_unit
-    ys, xs = np.mgrid[0:n, 0:n] / pixels_per_unit          # field units, y down in image
-    yw = field_size - ys                                    # y up, like the plots
+    ys, xs = np.mgrid[0:n, 0:n] / pixels_per_unit
+    yw = field_size - ys
+    W = float(field_size)
+    H = W * 1076 / 1280                                # same aspect as the photo
+    y0 = (W - H) / 2
+    fx = np.array([p[0] * W for p in REFERENCE_OUTLINE] + [REFERENCE_OUTLINE[0][0] * W])
+    fy = np.array([y0 + p[1] * H for p in REFERENCE_OUTLINE] + [y0 + REFERENCE_OUTLINE[0][1] * H])
+    valid = points_in_polygon(xs.ravel(), yw.ravel(), fx, fy).reshape(n, n)
 
-    # Elevation: a steep ridge across the middle with a gap, plus a gentle hill
-    ridge = 9.0 * np.exp(-((yw - 0.55 * xs - 9.0) ** 2) / (2 * 1.7 ** 2))
-    gap = np.exp(-((xs - 36.0) ** 2 + (yw - 28.8) ** 2) / (2 * 4.5 ** 2))
-    ridge *= (1 - 0.97 * gap)
-    ridge *= ((xs > 12) & (xs < 47))
-    hill = 3.0 * np.exp(-((xs - 45) ** 2 + (yw - 48) ** 2) / (2 * 6.0 ** 2))
-    elevation = ridge + hill
+    # soil: purple-grey dust with slow and fast variation
+    slow = box_blur(rng.normal(0, 1, (n, n)), 25)
+    slow = slow / (np.abs(slow).max() + 1e-9)
+    img = np.empty((n, n, 3))
+    img[..., 0] = 150 + 18 * slow
+    img[..., 1] = 140 + 14 * slow
+    img[..., 2] = 152 + 10 * slow
+    img += rng.normal(0, 7, img.shape)
 
-    # Lakes: one big, one small, slightly irregular edges
-    wobble = 1.0 + 0.08 * np.sin(np.arctan2(yw - 20, xs - 22) * 5)
-    lake = ((xs - 22) ** 2 / 7.5 ** 2 + (yw - 20) ** 2 / 5.0 ** 2) < wobble
-    lake |= ((xs - 41) ** 2 + (yw - 43) ** 2) < 3.2 ** 2
+    # roads: y as a function of x (field units), width ~1.3
+    def band(fn, x_from, x_to, width=1.3):
+        yy = fn(xs)
+        return (np.abs(yw - yy) < width / 2) & (xs >= x_from) & (xs <= x_to)
+    road_a = lambda x: y0 + H * (0.62 - 0.03 * np.sin(x / W * 3.0))
+    road_b = lambda x: y0 + H * (0.44 + 0.20 * (x / W) ** 1.3)
+    road_c = lambda x: y0 + H * (0.08 + 0.36 * (x / W) - 0.05 * np.sin(x / W * 4))
+    road_d = lambda x: y0 + H * (0.90 + 0.03 * (x / W))
+    roads = (band(road_a, 0, W) | band(road_b, 0, 0.58 * W) | band(road_c, 0.03 * W, W)
+             | band(road_d, 0.30 * W, 0.72 * W))
+    img[roads] = img[roads] * 0.3 + np.array([205, 196, 184]) * 0.7
 
-    # Colour image: crop rows in green, lake in blue, shaded ridge in brown
-    rows = 0.5 + 0.5 * np.sin(xs * 2.2)
-    img = np.zeros((n, n, 3), dtype=float)
-    img[..., 0] = 70 + 25 * rows
-    img[..., 1] = 135 + 35 * rows
-    img[..., 2] = 55 + 10 * rows
-    shade = np.clip(elevation / 9.0, 0, 1)[..., None]
-    img = img * (1 - shade) + np.array([150, 120, 85]) * shade
-    img[lake] = np.array([45, 105, 190])
-    img += rng.normal(0, 6, img.shape)
-    img = np.clip(img, 0, 255).astype(np.uint8)
-    return img, elevation
+    # shrubs: small blobs, more of them next to the roads
+    veg = np.zeros((n, n), dtype=bool)
+
+    def blob(cx, cy, r, wob=0.25):
+        ang = np.arctan2(yw - cy, xs - cx)
+        rr = r * (1 + wob * np.sin(3 * ang + rng.random() * 6) + 0.5 * wob * np.sin(5 * ang + rng.random() * 6))
+        return (xs - cx) ** 2 + (yw - cy) ** 2 < rr ** 2
+
+    for fn, x_from, x_to in ((road_a, 0, W), (road_b, 0, 0.58 * W), (road_c, 0.03 * W, W), (road_d, 0.3 * W, 0.72 * W)):
+        for _ in range(9):
+            cx = rng.uniform(x_from, x_to)
+            side = rng.choice([-1, 1])
+            veg |= blob(cx, fn(cx) + side * rng.uniform(1.3, 3.0), rng.uniform(0.5, 1.4))
+    for _ in range(26):                                 # scattered elsewhere
+        veg |= blob(rng.uniform(2, W - 2), rng.uniform(y0 + 2, y0 + H - 2), rng.uniform(0.4, 1.1))
+    for _ in range(22):                                 # large patch, upper right
+        veg |= blob(0.80 * W + rng.normal(0, 4.5), y0 + 0.70 * H + rng.normal(0, 2.2), rng.uniform(1.0, 2.4))
+    for _ in range(8):                                  # cluster, lower right
+        veg |= blob(0.78 * W + rng.normal(0, 2.5), y0 + 0.17 * H + rng.normal(0, 1.5), rng.uniform(0.6, 1.2))
+    shade = rng.normal(0, 10, (n, n))
+    img[veg] = np.stack([70 + shade[veg], 105 + shade[veg], 55 + shade[veg] * 0.5], axis=1)
+
+    # building with a red-brown roof and its shadow
+    bx, by = 0.55 * W, y0 + 0.47 * H
+    roof = (np.abs(xs - bx) < 1.6) & (np.abs(yw - by) < 1.0)
+    shadow = (np.abs(xs - bx - 0.6) < 1.6) & (np.abs(yw - by + 0.6) < 1.0) & ~roof
+    img[shadow] = img[shadow] * 0.45
+    img[roof] = np.array([165, 75, 60])
+
+    img[~valid] = np.array([10, 15, 60])                # dark border around the photo
+    return np.clip(img, 0, 255).astype(np.uint8), valid, (fx, fy)
 
 
-def segment_no_go(img, elevation):
+def segment_field(img, valid):
     """
-    Segmentation of no-go zones.
-      water : blue clearly above red and green
-      steep : slope of the elevation map above max_slope
-    Returns a boolean mask (True = no-go) with the same size as the image.
+    Segmentation of the reference field from its colours.
+      vegetation : excess green index ExG = 2g - r - b (chromatic coordinates) above 0.08
+      building   : red clearly above green and blue
+      roads      : bright, low-saturation pixels (soft cost, not blocked)
+    Returns (no_go, vegetation, building, roads).
     """
-    r = img[..., 0].astype(int)
-    g = img[..., 1].astype(int)
-    b = img[..., 2].astype(int)
-    water = (b > r + 40) & (b > g + 20)
+    rgb = img.astype(float)
+    total = rgb.sum(axis=2) + 1e-9
+    r, g, b = rgb[..., 0] / total, rgb[..., 1] / total, rgb[..., 2] / total
+    exg = 2 * g - r - b
+    vegetation = (exg > 0.08) & valid
+    building = (rgb[..., 0] > rgb[..., 1] + 50) & (rgb[..., 0] > rgb[..., 2] + 50) & valid
+    bright = rgb.mean(axis=2)
+    spread = rgb.max(axis=2) - rgb.min(axis=2)
+    roads = (bright > 180) & (spread < 35) & valid
+    return vegetation | building | ~valid, vegetation, building, roads
 
-    gy, gx = np.gradient(elevation, 1.0 / pixels_per_unit)
-    slope = np.hypot(gx, gy)
-    steep = slope > max_slope
-    return water | steep, water, steep
+
+def risk_from_field(vegetation, building, roads):
+    """Soft cost for the reference field: roads (vehicles) and the ground right next to shrubs."""
+    near = box_blur((vegetation | building).astype(float), 2 * pixels_per_unit // 2)
+    risk = np.maximum(0.5 * roads, np.clip(near * 3, 0, 1) * 0.6)
+    risk[vegetation | building] = 1.0
+    return risk
 
 
 def load_mask(path):
@@ -273,14 +320,6 @@ def risk_from_heatmap(path, hard_hue=75, free_hue=200):
     sq[:h, :w] = risk
     n = field_size * pixels_per_unit
     return np.array(Image.fromarray((sq * 255).astype(np.uint8)).resize((n, n), Image.BILINEAR)) / 255.0
-
-
-def risk_from_slope(elevation, water):
-    """Soft cost for the test field: gentle slopes below the hard limit still cost something."""
-    gy, gx = np.gradient(elevation, 1.0 / pixels_per_unit)
-    risk = np.clip(np.hypot(gx, gy) / max_slope, 0, 1)
-    risk[water] = 1.0
-    return risk
 
 
 def risk_value(risk, x, y):
@@ -886,6 +925,79 @@ def energy_two_opt(order, dist, px, py, beta, max_rounds=40):
     return order
 
 
+def energy_battery_split(tour, dist, px, py, base, beta, battery_limit, reserve=0.0):
+    """
+    Cuts one tour into flights by energy (length + beta x turning), each starting and ending at
+    the base, so every flight uses at most (1 - reserve) of the battery. The reserve is kept for
+    emergencies. Dynamic programming over cut points: fewest flights, then least energy.
+    """
+    k = tour.index(base)
+    stops = (tour[k:] + tour[:k])[1:]
+    n = len(stops)
+    usable = battery_limit * (1 - reserve)
+    turn = [0.0] * n
+    for q in range(1, n - 1):
+        a, b, c = stops[q - 1], stops[q], stops[q + 1]
+        turn[q] = turn_angle(px[a], py[a], px[b], py[b], px[c], py[c])
+    pre_turn = np.concatenate([[0.0], np.cumsum(turn)])
+    pre_len = np.concatenate([[0.0], np.cumsum([dist[stops[q], stops[q + 1]] for q in range(n - 1)])])
+
+    def end_turn(a, b, c):
+        return turn_angle(px[a], py[a], px[b], py[b], px[c], py[c])
+
+    def flight_energy(i, j):                     # stops[i..j], inclusive
+        length = dist[base, stops[i]] + (pre_len[j] - pre_len[i]) + dist[stops[j], base]
+        if i == j:
+            turning = end_turn(base, stops[i], base)
+        else:
+            turning = (end_turn(base, stops[i], stops[i + 1]) + end_turn(stops[j - 1], stops[j], base)
+                       + (pre_turn[j] - pre_turn[i + 1]))
+        return length + beta * turning, length
+
+    best = [(0, 0.0)] + [(np.inf, np.inf)] * n
+    cut = [0] * (n + 1)
+    for j in range(1, n + 1):
+        for i in range(j, 0, -1):
+            e, _ = flight_energy(i - 1, j - 1)
+            if e > usable:
+                if i < j:
+                    break
+                continue
+            option = (best[i - 1][0] + 1, best[i - 1][1] + e)
+            if option < best[j]:
+                best[j] = option
+                cut[j] = i - 1
+    flights, j = [], n
+    while j > 0:
+        i = cut[j]
+        if best[j][0] == np.inf:
+            return []                             # some stop cannot be reached and back on one charge
+        e, length = flight_energy(i, j - 1)
+        flights.append({"order": [base] + stops[i:j], "energy": float(e), "length": float(length),
+                        "waypoints": j - i})
+        j = i
+    return flights[::-1]
+
+
+def safe_landing(adj, x, y, risk):
+    """Safe emergency landing hexagons: all six neighbours free and low risk underfoot."""
+    safe = [u for u in range(len(adj)) if len(adj[u]) == 6 and (risk is None or risk_value(risk, x[u], y[u]) < 0.3)]
+    dist = [np.inf] * len(adj)
+    queue = [(0.0, u) for u in safe]
+    for u in safe:
+        dist[u] = 0.0
+    heapq.heapify(queue)
+    while queue:
+        d, u = heapq.heappop(queue)
+        if d > dist[u]:
+            continue
+        for v, w in adj[u].items():
+            if d + w < dist[v]:
+                dist[v] = d + w
+                heapq.heappush(queue, (d + w, v))
+    return safe, dist
+
+
 def expand_tour(order, nodes, prev):
     """Turns the waypoint order into the real route along graph edges (around no-go zones)."""
     route = [nodes[order[0]]]
@@ -1088,8 +1200,7 @@ def timed(fn, repeats):
 
 def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, battery_limit=180.0,
         heatmap_path=None, budget=250, turn_cost=2.0):
-    img, elevation = make_synthetic_field()
-    fence_x, fence_y = make_fence()
+    img, valid_ref, (fence_x, fence_y) = make_reference_field()
     risk = None
     if heatmap_path:
         no_go, valid = mask_from_heatmap(heatmap_path, clean_path=str(out_json).replace(".json", "_clean.png"))
@@ -1101,8 +1212,9 @@ def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, batt
         mask = load_mask(mask_path)
         water = steep = None
     else:
-        mask, water, steep = segment_no_go(img, elevation)
-        risk = risk_from_slope(elevation, water)
+        mask, water, steep, roads = segment_field(img, valid_ref)     # water = vegetation, steep = building here
+        risk = risk_from_field(water, steep, roads)
+        Image.fromarray(img).save(str(out_json).replace(".json", "_field.png"))
 
     # Baseline = the Test_13 placement (no shift, no extra twist)
     baseline = evaluate_placement(mask, fence_x, fence_y, 0.0, 0.0, 0.0)
@@ -1341,6 +1453,26 @@ def run(mask_path=None, out_json="results.json", repeats=30, optimize=True, batt
                              "route": expand_tour(opt, nodes, prev)}}
     results["energy"] = energy
 
+    # --- emergency stops ------------------------------------------------------
+    best_energy_name = min((k for k in energy if k != "beta"), key=lambda k: energy[k]["energy 2-opt"]["energy"])
+    e_route = energy[best_energy_name]["energy 2-opt"]["route"]
+    # order of the best-energy tour, as indices into nodes
+    e_order = energy_two_opt(starts[best_energy_name], dist, x[nodes], y[nodes], beta)
+    emergency = {"reserve": 0.2, "battery_limit": battery}
+    for res in (0.0, 0.2):
+        fl = energy_battery_split(e_order, dist, x[nodes], y[nodes], base_idx, beta, battery, res)
+        for f in fl:
+            f["route"] = expand_tour(f["order"], nodes, prev)
+        emergency[f"flights_reserve_{int(res * 100)}"] = fl
+    safe, to_safe = safe_landing(graph["adj"], x, y, risk)
+    emergency["safe_landing"] = [int(u) for u in safe]
+    for label, route in (("shortest path", best_route), ("lowest-energy path", e_route)):
+        d = [to_safe[u] for u in route if np.isfinite(to_safe[u])]
+        emergency[label] = {"worst_to_safe": float(max(d)) if d else None,
+                            "mean_to_safe": float(np.mean(d)) if d else None,
+                            "stops_next_to_safe": float(np.mean([x_ <= np.sqrt(3) * radius + 1e-6 for x_ in d])) if d else None}
+    results["emergency"] = emergency
+
     data = {
         "results": results,
         "nodes": {"x": x.tolist(), "y": y.tolist()},
@@ -1429,6 +1561,17 @@ def print_report(data):
         b0, b1 = v["before"], v["energy 2-opt"]
         print(f"  {name:<38} E {b0['energy']:.1f} -> {b1['energy']:.1f} | length {b0['length']:.1f} -> {b1['length']:.1f}"
               f" | turning {b0['turning_deg']:.0f} -> {b1['turning_deg']:.0f} deg | turns {b0['turns']} -> {b1['turns']}")
+    em = r.get("emergency")
+    if em:
+        print(f"\nEmergency stops (battery {em['battery_limit']:.0f}, energy units)")
+        for key, label in (("flights_reserve_0", "no reserve"), ("flights_reserve_20", "20% reserve")):
+            fl = em[key]
+            print(f"  {label:<12}: {len(fl)} flights, " + ", ".join(f"{f['waypoints']} stops/{f['energy']:.0f}" for f in fl))
+        print(f"  safe landing hexagons: {len(em['safe_landing'])}")
+        for label in ("shortest path", "lowest-energy path"):
+            v = em[label]
+            print(f"  {label:<20}: worst distance to safe landing {v['worst_to_safe']:.1f}, mean {v['mean_to_safe']:.2f}, "
+                  f"{100 * v['stops_next_to_safe']:.0f}% of the route within one hexagon of one")
     old = c["Old (straight lines, Test_13 style)"]
     print(f"Old straight-line tour: {old['legs_crossing_no_go']} legs cross a no-go zone")
 
