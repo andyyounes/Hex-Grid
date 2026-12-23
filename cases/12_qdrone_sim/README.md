@@ -34,7 +34,7 @@ python -m pip install --upgrade --find-links (Join-Path $env:QSDK_DIR "python") 
 python -c "import quanser.communications; print('ok')"
 ```
 
-   `qvl` itself comes with Quanser's QLabs resources (Documents\Quanser\libraries\python).
+   `qvl` itself comes with Quanser's QLabs resources (Documents\Quanser\libraries\python) and needs OpenCV (`python -m pip install opencv-python`). `python cases/12_qdrone_sim/check_qvl.py` lists the classes your qvl version has.
 2. Open QLabs and the QDrone 2 **Plane** workspace. The plane has no edges, so the script builds the field on it, centred on the origin: the fence as low grey walls, each no-go hexagon as a raised red block, and the base as a dark pad. The field image itself can't be laid on the ground through the Python API, so these shapes stand in for it.
 3. Run one flight first:
 
@@ -44,8 +44,16 @@ python cases/12_qdrone_sim/qdrone_missions.py --backend qlabs            # every
 python cases/12_qdrone_sim/analyse.py --backend qlabs
 ```
 
+If your qvl has no `qdrone2` module (older QLabs resources, such as the QCar set), use `--backend qlabs-shape`. It flies the stand-in drone model with the same PID controller and draws it live in QLabs as a drone made of basic shapes (a coloured body and four rotor discs). It works in any open workspace, such as the plane, and places a free camera looking down at the field:
+
+```bash
+python cases/12_qdrone_sim/qdrone_missions.py --backend qlabs-shape --field test_field --flights 1 --time-scale 3
+```
+
 | Option | Default | What it does |
 |---|---|---|
+| `--backend` | kinematic | `kinematic`, `qlabs` (QDrone 2) or `qlabs-shape` (drone drawn with basic shapes) |
+| `--time-scale` | 1 | `qlabs-shape`: run this many times faster than real time |
 | `--scale` | 0.25 | metres per field unit; a hexagon is then 1 m across, the test field 15 × 15 m, the real field 20 × 20 m |
 | `--altitude` | 1.5 | flight height in metres |
 | `--speed` | 1.0 | top speed in m/s |

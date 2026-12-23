@@ -175,6 +175,36 @@ class QLabsFleet:
         self.qlabs.close()
 
 
+class QLabsShapeFleet:
+    """K stand-in drones drawn live in QLabs with basic shapes, for qvl versions without the QDrone 2 library."""
+    realtime = True
+
+    def __init__(self, field, scale, pads, time_scale=1.0):
+        from qvl.qlabs import QuanserInteractiveLabs
+        import field_scene
+        self.qlabs = QuanserInteractiveLabs()
+        if not self.qlabs.open("localhost"):
+            raise SystemExit("Could not connect to QLabs. Open QLabs and an open workspace (such as the plane) first.")
+        self.qlabs.destroy_all_spawned_actors()
+        field_scene.build_scene(self.qlabs, field, scale, pads=pads)
+        qm.overview_camera(self.qlabs, field, scale)
+        self.drones = [qm.QLabsShapeDrone(base=pad, qlabs=self.qlabs, index=i) for i, pad in enumerate(pads)]
+        for d, (x, y) in zip(self.drones, pads):
+            d.start(x, y)
+        self.time_scale = time_scale
+
+    def step(self, i, v_body, motors=True):
+        d = self.drones[i]
+        if not motors:
+            d.v[:] = 0
+            d.p[2] = 0.0
+            return d.p.copy(), 0.0, np.zeros(3), False
+        return d.step(v_body, DT)
+
+    def close(self):
+        self.qlabs.close()
+
+
 class KinematicFleet:
     realtime = False
 
@@ -235,7 +265,7 @@ def fly_fleet(fleet, field, sched, speed, hover, scale, hold=True):
             log.append([round(t, 2)] + [round(float(c), 3) for p in pos for c in p])
         t += DT
         if fleet.realtime:
-            time.sleep(max(0.0, DT - (time.time() - tick)))
+            time.sleep(max(0.0, DT / getattr(fleet, "time_scale", 1.0) - (time.time() - tick)))
     fleet.close()
     return {"time_s": round(t, 1), "hold_s": round(holds * DT, 1), "collisions": hits,
             "min_separation_m": round(min_sep, 2) if math.isfinite(min_sep) else None, "log": log}
@@ -243,7 +273,9 @@ def fly_fleet(fleet, field, sched, speed, hover, scale, hold=True):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", choices=["kinematic", "qlabs"], default="kinematic")
+    ap.add_argument("--backend", choices=["kinematic", "qlabs", "qlabs-shape"], default="kinematic",
+                    help="qlabs: QDrone 2s (needs qvl.qdrone2); qlabs-shape: drones drawn with basic shapes, any qvl")
+    ap.add_argument("--time-scale", type=float, default=1.0, help="qlabs-shape: run this many times faster than real time")
     ap.add_argument("--field", choices=["test_field", "real_field", "both"], default="both")
     ap.add_argument("--drones", type=int, default=0, help="fly this many drones (0: compare 1 to 4, then fly 3)")
     ap.add_argument("--strategy", choices=["none", "delays", "layers"], default="layers")
@@ -274,8 +306,12 @@ def main():
     for field in fields:
         sched = next(r for r in table if r["field"] == field and r["drones"] == k_fly
                      and (r["strategy"] == a.strategy or k_fly == 1))
-        fleet = QLabsFleet(field, a.scale, sched["pads"], a.camera) if a.backend == "qlabs" else \
-            KinematicFleet(sched["pads"])
+        if a.backend == "qlabs":
+            fleet = QLabsFleet(field, a.scale, sched["pads"], a.camera)
+        elif a.backend == "qlabs-shape":
+            fleet = QLabsShapeFleet(field, a.scale, sched["pads"], a.time_scale)
+        else:
+            fleet = KinematicFleet(sched["pads"])
         res = fly_fleet(fleet, field, sched, a.speed, a.hover, a.scale)
         res.update({k: sched[k] for k in ("drones", "strategy", "pads", "alts", "assign", "starts", "makespan_s")})
         with open(os.path.join(HERE, "logs", f"{a.backend}_{field}_{k_fly}_{sched['strategy']}.json"), "w") as f:

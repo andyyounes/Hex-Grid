@@ -108,6 +108,76 @@ class KinematicDrone:
         pass
 
 
+class QLabsShapeDrone(KinematicDrone):
+    """For QLabs installs without the QDrone 2 library: the stand-in drone model, drawn live in QLabs as a
+    drone built from basic shapes (body, four rotor discs). Works in any open workspace, such as the QCar plane."""
+
+    realtime = True
+    BODY_ID = 9000
+
+    def __init__(self, field=None, scale=0.25, free_markers=False, base=(0.0, 0.0), wind=(0.0, 0.0), qlabs=None,
+                 index=0, camera=True):
+        super().__init__(wind=wind)
+        from qvl.basic_shape import QLabsBasicShape
+        if qlabs is None:
+            from qvl.qlabs import QuanserInteractiveLabs
+            qlabs = QuanserInteractiveLabs()
+            if not qlabs.open("localhost"):
+                raise SystemExit("Could not connect to QLabs. Open QLabs and an open workspace (such as the plane), "
+                                 "then run this again.")
+            qlabs.destroy_all_spawned_actors()
+            if field:
+                import field_scene
+                print(f"placed {field_scene.build_scene(qlabs, field, scale, pads=[base], free_markers=free_markers)} shapes")
+            if camera:
+                overview_camera(qlabs, field, scale)
+        self.qlabs = qlabs
+        colors = [[0.9, 0.2, 0.25], [0.15, 0.25, 0.45], [0.15, 0.6, 0.55], [0.95, 0.6, 0.3]]
+        self.parts = []
+        first = self.BODY_ID + 10 * index
+        for j, (dx, dy, size, color) in enumerate([(0, 0, [0.3, 0.3, 0.08], colors[index % 4])] +
+                                                  [(sx * 0.17, sy * 0.17, [0.18, 0.18, 0.02], [0.1, 0.1, 0.1])
+                                                   for sx, sy in ((1, 1), (1, -1), (-1, 1), (-1, -1))]):
+            sh = QLabsBasicShape(qlabs)
+            kind = QLabsBasicShape.SHAPE_CUBE if j == 0 else QLabsBasicShape.SHAPE_CYLINDER
+            sh.spawn_id(actorNumber=first + j, location=[base[0] + dx, base[1] + dy, 0.04], rotation=[0, 0, 0],
+                        scale=size, configuration=kind, waitForConfirmation=True)
+            sh.set_material_properties(color=color, roughness=0.5, metallic=False, waitForConfirmation=False)
+            sh.set_enable_collisions(False, waitForConfirmation=False)
+            self.parts.append((sh, dx, dy, size))
+
+    def _draw(self):
+        for sh, dx, dy, size in self.parts:
+            sh.set_transform(location=[float(self.p[0] + dx), float(self.p[1] + dy), float(self.p[2] + 0.04)],
+                             rotation=[0, 0, 0], scale=size, waitForConfirmation=False)
+
+    def start(self, x, y):
+        super().start(x, y)
+        self._draw()
+
+    def step(self, v_body, dt):
+        out = super().step(v_body, dt)
+        self._draw()
+        return out
+
+    def stop(self):
+        pass
+
+
+def overview_camera(qlabs, field, scale):
+    """A free camera looking down at the field from the south, if this qvl has one."""
+    try:
+        from qvl.free_camera import QLabsFreeCamera
+        import field_scene
+        edges, _, _ = field_scene.field_geometry(field, scale) if field else ([((10, 10), (10, 10))], None, None)
+        half = max(max(abs(c) for e in edges for p in e for c in p), 5.0)
+        cam = QLabsFreeCamera(qlabs)
+        cam.spawn_degrees(location=[0, -1.6 * half, 1.5 * half], rotation=[0, 45, 90])
+        cam.possess()
+    except Exception as e:                                   # the scene still works without it
+        print("free camera not set:", e)
+
+
 class QLabsDrone:
     """A QDrone 2 in Quanser Interactive Labs, through Quanser's qvl library."""
 
@@ -287,7 +357,7 @@ def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop
         log.append([round(t, 3), *(round(float(q), 3) for q in p), round(float(np.linalg.norm(v[:2])), 3),
                     int(pilot.hovering)])
         if drone.realtime:
-            time.sleep(max(0.0, dt - (time.time() - tick)))
+            time.sleep(max(0.0, dt / getattr(drone, "time_scale", 1.0) - (time.time() - tick)))
     drone.stop()
     flown = sum(math.dist(a[1:3], b[1:3]) for a, b in zip(log, log[1:]))
     st = np.array(pilot.stats) if pilot.stats else np.zeros((1, 3))
@@ -300,7 +370,9 @@ def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", choices=["kinematic", "qlabs"], default="kinematic")
+    ap.add_argument("--backend", choices=["kinematic", "qlabs", "qlabs-shape"], default="kinematic",
+                    help="qlabs: QDrone 2 (needs qvl.qdrone2); qlabs-shape: a drone drawn with basic shapes, any qvl")
+    ap.add_argument("--time-scale", type=float, default=1.0, help="qlabs-shape: run this many times faster than real time")
     ap.add_argument("--field", choices=["test_field", "real_field", "both"], default="both")
     ap.add_argument("--flights", type=int, default=0, help="fly only the first N flights (0 = all)")
     ap.add_argument("--scale", type=float, default=0.25, help="metres per field unit (0.25: a hexagon is 1 m across)")
@@ -321,7 +393,14 @@ def main():
         flights, markers, hex_r = load_missions(field, a.scale)
         if a.flights:
             flights = flights[:a.flights]
-        drone = QLabsDrone(field, a.scale, a.markers, a.camera, flights[0]["points"][0][:2]) if a.backend == "qlabs" else KinematicDrone(wind=a.wind)
+        base = flights[0]["points"][0][:2]
+        if a.backend == "qlabs":
+            drone = QLabsDrone(field, a.scale, a.markers, a.camera, base)
+        elif a.backend == "qlabs-shape":
+            drone = QLabsShapeDrone(field, a.scale, a.markers, base, a.wind)
+            drone.time_scale = a.time_scale
+        else:
+            drone = KinematicDrone(wind=a.wind)
         out_dir = os.path.join(HERE, "logs", f"{a.backend}_{field}")
         os.makedirs(out_dir, exist_ok=True)
         rows = []
@@ -338,7 +417,7 @@ def main():
                   f"(planned {fl['planned_length_m']:.1f} m), overshoot {100 * res['overshoot_m_max']:.0f} cm, "
                   f"hover error {100 * res['hover_error_m_max']:.0f} cm, collisions {res['collisions']}, "
                   f"{'done' if res['completed'] else 'NOT completed'}")
-        if a.backend == "qlabs":
+        if a.backend in ("qlabs", "qlabs-shape"):
             drone.qlabs.close()
         summary[field] = rows
     with open(os.path.join(HERE, "logs", f"summary_{a.backend}.json"), "w") as f:

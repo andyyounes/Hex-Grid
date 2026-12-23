@@ -12,6 +12,8 @@ python cases/13_multi_drone/plot_fleet.py
 python cases/13_multi_drone/coordinate.py --backend qlabs --field test_field --drones 3 --strategy layers
 ```
 
+With a qvl that has no QDrone 2 library, use `--backend qlabs-shape --time-scale 3`: each drone is drawn live in QLabs with basic shapes, in its own colour.
+
 With `--backend qlabs`, open QLabs and the QDrone 2 Plane workspace first. The script builds the fence, the no-go blocks and one landing pad per drone, then spawns one QDrone 2 on each pad.
 
 ## Method
