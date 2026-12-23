@@ -1,0 +1,52 @@
+{
+ "Test field": {
+  "border_walk": {
+   "hexagons": 234,
+   "shift_x": 20.0,
+   "shift_y": 22.982324192431122,
+   "rotation": 32.0,
+   "area_coverage": 0.9129544290834614,
+   "border_coverage": 0.7003154574132492
+  },
+  "evaluations": 3150,
+  "walk_points": 105,
+  "found_at": 804,
+  "cases_1_2": {
+   "hexagons": 235,
+   "area_coverage": 0.9177547363031234,
+   "border_coverage": 0.6953582694907616,
+   "rotation": 36.97861382129719
+  },
+  "search_best_counts": {
+   "grid": 232,
+   "monte_carlo": 230,
+   "genetic": 235
+  },
+  "seconds": 162.43385388000002
+ },
+ "Real field": {
+  "border_walk": {
+   "hexagons": 409,
+   "shift_x": -34.05658350974743,
+   "shift_y": -15.567971810589327,
+   "rotation": 32.0,
+   "area_coverage": 0.912131291348368,
+   "border_coverage": 0.6560137457044674
+  },
+  "evaluations": 4440,
+  "walk_points": 148,
+  "found_at": 429,
+  "cases_1_2": {
+   "hexagons": 404,
+   "area_coverage": 0.9029204283782302,
+   "border_coverage": 0.693127147766323,
+   "rotation": 0.0
+  },
+  "search_best_counts": {
+   "grid": 404,
+   "monte_carlo": 402,
+   "genetic": 399
+  },
+  "seconds": 331.454037106
+ }
+}

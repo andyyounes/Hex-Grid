@@ -1,0 +1,770 @@
+{
+ "fileType": "Plan",
+ "version": 1,
+ "groundStation": "QGroundControl",
+ "geoFence": {
+  "circles": [],
+  "polygons": [],
+  "version": 2
+ },
+ "rallyPoints": {
+  "points": [],
+  "version": 2
+ },
+ "mission": {
+  "cruiseSpeed": 5,
+  "hoverSpeed": 5,
+  "firmwareType": 3,
+  "vehicleType": 2,
+  "version": 2,
+  "plannedHomePosition": [
+   -35.3617474,
+   149.1671704,
+   0
+  ],
+  "globalPlanAltitudeMode": 1,
+  "items": [
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 22,
+    "doJumpId": 1,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3617474,
+     149.1671704,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 2,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3616231,
+     149.1670556,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 3,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3614988,
+     149.1669409,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 4,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3613745,
+     149.1668261,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 5,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3612313,
+     149.1669007,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 6,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.361107,
+     149.166786,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 7,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3609638,
+     149.1668606,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 8,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3609449,
+     149.16705,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 9,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3609638,
+     149.1668606,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 10,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.361107,
+     149.166786,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 11,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3612502,
+     149.1667113,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 12,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3613934,
+     149.1666367,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 13,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3615366,
+     149.1665621,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 14,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3616798,
+     149.1664875,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 15,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.361823,
+     149.1664129,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 16,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3619662,
+     149.1663383,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 17,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3621094,
+     149.1662637,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 18,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3622526,
+     149.166189,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 19,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3623958,
+     149.1661144,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 20,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.362539,
+     149.1660398,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 21,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3626822,
+     149.1659652,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 22,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3628254,
+     149.1658906,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 23,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3629686,
+     149.165816,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 24,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3628254,
+     149.1658906,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 25,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3628443,
+     149.1657012,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 26,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3627011,
+     149.1657758,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 27,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3625579,
+     149.1658504,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 28,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3624147,
+     149.165925,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 29,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3622715,
+     149.1659997,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 30,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3621283,
+     149.1660743,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 31,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3619851,
+     149.1661489,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 32,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3618419,
+     149.1662235,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 33,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3616987,
+     149.1662981,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 34,
+    "frame": 3,
+    "params": [
+     2.0,
+     0,
+     0,
+     null,
+     -35.3615555,
+     149.1663727,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 35,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3615366,
+     149.1665621,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 36,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3615177,
+     149.1667515,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 37,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.361642,
+     149.1668663,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 16,
+    "doJumpId": 38,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     -35.3616231,
+     149.1670556,
+     20.0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 20.0,
+    "AltitudeMode": 1
+   },
+   {
+    "type": "SimpleItem",
+    "autoContinue": true,
+    "command": 20,
+    "doJumpId": 39,
+    "frame": 3,
+    "params": [
+     0,
+     0,
+     0,
+     null,
+     0,
+     0,
+     0
+    ],
+    "AMSLAltAboveTerrain": null,
+    "Altitude": 0,
+    "AltitudeMode": 1
+   }
+  ]
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "origin": [
+  -35.363261,
+  149.16523
+ ],
+ "metres_per_unit": 5.0,
+ "altitude_m": 20.0,
+ "hover_s": 2.0,
+ "fields": {
+  "test_field": {
+   "home": [
+    -35.3617474,
+    149.1671704
+   ],
+   "flights": [
+    {
+     "flight": 1,
+     "stops": 38,
+     "length_m": 814.1
+    },
+    {
+     "flight": 2,
+     "stops": 30,
+     "length_m": 762.1
+    },
+    {
+     "flight": 3,
+     "stops": 26,
+     "length_m": 688.2
+    },
+    {
+     "flight": 4,
+     "stops": 32,
+     "length_m": 658.2
+    },
+    {
+     "flight": 5,
+     "stops": 28,
+     "length_m": 658.2
+    },
+    {
+     "flight": 6,
+     "stops": 26,
+     "length_m": 710.1
+    },
+    {
+     "flight": 7,
+     "stops": 33,
+     "length_m": 866.0
+    },
+    {
+     "flight": 8,
+     "stops": 22,
+     "length_m": 848.7
+    }
+   ]
+  },
+  "real_field": {
+   "home": [
+    -35.3611013,
+    149.1675433
+   ],
+   "flights": [
+    {
+     "flight": 1,
+     "stops": 30,
+     "length_m": 640.9
+    },
+    {
+     "flight": 2,
+     "stops": 23,
+     "length_m": 710.1
+    },
+    {
+     "flight": 3,
+     "stops": 28,
+     "length_m": 796.7
+    },
+    {
+     "flight": 4,
+     "stops": 26,
+     "length_m": 675.5
+    },
+    {
+     "flight": 5,
+     "stops": 22,
+     "length_m": 623.5
+    },
+    {
+     "flight": 6,
+     "stops": 26,
+     "length_m": 831.4
+    },
+    {
+     "flight": 7,
+     "stops": 19,
+     "length_m": 779.4
+    },
+    {
+     "flight": 8,
+     "stops": 29,
+     "length_m": 814.1
+    },
+    {
+     "flight": 9,
+     "stops": 22,
+     "length_m": 554.3
+    },
+    {
+     "flight": 10,
+     "stops": 24,
+     "length_m": 831.4
+    },
+    {
+     "flight": 11,
+     "stops": 23,
+     "length_m": 744.8
+    },
+    {
+     "flight": 12,
+     "stops": 34,
+     "length_m": 883.3
+    },
+    {
+     "flight": 13,
+     "stops": 38,
+     "length_m": 831.4
+    },
+    {
+     "flight": 14,
+     "stops": 28,
+     "length_m": 658.2
+    },
+    {
+     "flight": 15,
+     "stops": 32,
+     "length_m": 727.5
+    }
+   ]
+  }
+ }
+}

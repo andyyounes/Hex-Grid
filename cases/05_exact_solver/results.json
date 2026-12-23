@@ -1,0 +1,152 @@
+{
+ "Test field": {
+  "windows": [
+   {
+    "hexagons": 12,
+    "heuristic": 55.42562584220407,
+    "optimal": 55.42562584220408,
+    "status": "Optimal",
+    "lower_bound": 41.569219381653056,
+    "gap_percent": -1.2819751242557093e-14,
+    "heuristic_s": 0.0011304289999998218,
+    "ilp_s": 0.010894407999984423,
+    "cuts": 3
+   },
+   {
+    "hexagons": 28,
+    "heuristic": 107.38715006927036,
+    "optimal": 107.38715006927039,
+    "status": "Optimal",
+    "lower_bound": 96.99484522385713,
+    "gap_percent": -2.646658321044045e-14,
+    "heuristic_s": 0.008763847000011538,
+    "ilp_s": 0.017279287000008026,
+    "cuts": 8
+   },
+   {
+    "hexagons": 51,
+    "heuristic": 190.52558883257655,
+    "optimal": 187.06148721743878,
+    "status": "Optimal",
+    "lower_bound": 176.66918237202546,
+    "gap_percent": 1.8518518518518567,
+    "heuristic_s": 0.030301831999992146,
+    "ilp_s": 0.15368048199999862,
+    "cuts": 29
+   },
+   {
+    "hexagons": 79,
+    "heuristic": 280.5922308261583,
+    "optimal": 280.5922308261581,
+    "status": "Optimal",
+    "lower_bound": 273.6640275958826,
+    "gap_percent": 8.103348933566953e-14,
+    "heuristic_s": 0.13448738700000717,
+    "ilp_s": 0.03881605000000832,
+    "cuts": 0
+   },
+   {
+    "hexagons": 114,
+    "heuristic": 419.15629543166784,
+    "optimal": 408.76399058625486,
+    "status": "Optimal",
+    "lower_bound": 394.907584125704,
+    "gap_percent": 2.5423728813558637,
+    "heuristic_s": 0.19104799900000557,
+    "ilp_s": 11.344613280000004,
+    "cuts": 145
+   }
+  ],
+  "full": {
+   "hexagons": 236,
+   "heuristic": 850.3125908633389,
+   "heuristic_s": 1.7870257890000119,
+   "simple_bound": 817.5279811725101,
+   "held_karp": 826.0638795573723,
+   "held_karp_status": "Optimal",
+   "held_karp_s": 0.698183092000022,
+   "ilp_candidate": 826.0638795573722,
+   "ilp_status": "Optimal",
+   "ilp_s": 95.11125712500001,
+   "candidate_legs": 1353,
+   "gap_to_held_karp_percent": 2.9354523186463157,
+   "gap_to_ilp_percent": 2.93545231864633,
+   "best_known": 826.0638795573722
+  }
+ },
+ "Real field": {
+  "windows": [
+   {
+    "hexagons": 15,
+    "heuristic": 55.42562584220407,
+    "optimal": 51.96152422706633,
+    "status": "Optimal",
+    "lower_bound": 51.96152422706631,
+    "gap_percent": 6.666666666666642,
+    "heuristic_s": 0.0027870239999856494,
+    "ilp_s": 0.010998381000035806,
+    "cuts": 4
+   },
+   {
+    "hexagons": 30,
+    "heuristic": 121.24355652982135,
+    "optimal": 121.24355652982138,
+    "status": "Optimal",
+    "lower_bound": 103.92304845413263,
+    "gap_percent": -2.3441830843532977e-14,
+    "heuristic_s": 0.00809177799999361,
+    "ilp_s": 0.08542204799999809,
+    "cuts": 27
+   },
+   {
+    "hexagons": 48,
+    "heuristic": 180.13328398716325,
+    "optimal": 176.66918237202546,
+    "status": "Optimal",
+    "lower_bound": 166.27687752661222,
+    "gap_percent": 1.9607843137255119,
+    "heuristic_s": 0.0255186340000364,
+    "ilp_s": 0.15644413100000065,
+    "cuts": 21
+   },
+   {
+    "hexagons": 78,
+    "heuristic": 290.9845356715714,
+    "optimal": 287.52043405643354,
+    "status": "Optimal",
+    "lower_bound": 270.19992598074487,
+    "gap_percent": 1.2048192771084671,
+    "heuristic_s": 0.07098043400003462,
+    "ilp_s": 6.816686681999954,
+    "cuts": 145
+   },
+   {
+    "hexagons": 114,
+    "heuristic": 415.6921938165302,
+    "optimal": 401.8357873559795,
+    "status": "Optimal",
+    "lower_bound": 394.907584125704,
+    "gap_percent": 3.4482758620688903,
+    "heuristic_s": 0.22468890900000815,
+    "ilp_s": 5.266025420000005,
+    "cuts": 101
+   }
+  ],
+  "full": {
+   "hexagons": 405,
+   "heuristic": 1488.3365410537276,
+   "heuristic_s": 6.795266308999999,
+   "simple_bound": 1402.9611541307904,
+   "held_karp": 1436.3750168266665,
+   "held_karp_status": "Optimal",
+   "held_karp_s": 5.499539595000044,
+   "ilp_candidate": 1457.1596265174921,
+   "ilp_status": "Time limit",
+   "ilp_s": 901.4924367039999,
+   "candidate_legs": 2366,
+   "gap_to_held_karp_percent": 3.6175458093011033,
+   "gap_to_ilp_percent": 2.1395675510682435,
+   "best_known": 1488.3365410537276
+  }
+ }
+}

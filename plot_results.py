@@ -44,18 +44,31 @@ def save_panels(fig, path, dpi=110, names=None):
     folder = os.path.join(os.path.dirname(path) or ".", "charts")
     os.makedirs(folder, exist_ok=True)
     stem = os.path.splitext(os.path.basename(path))[0]
-    axes = [a for a in fig.axes if a.get_visible() and a.axison]
+    caxes = [a for a in fig.axes if a.get_label() == "<colorbar>"]
+    axes = [a for a in fig.axes if a.get_visible() and a.axison and a not in caxes]
+    owner = {}
+    for c in caxes:                               # a colorbar stays with the panel it belongs to
+        cb = getattr(c, "_colorbar", None)
+        parent = getattr(getattr(cb, "mappable", None), "axes", None)
+        if parent not in axes:
+            left = [a for a in axes if a.get_position().x0 <= c.get_position().x0]
+            parent = max(left, key=lambda a: a.get_position().x0) if left else None
+        owner.setdefault(parent, []).append(c)
     fig.canvas.draw()
     saved = []
     for i, ax in enumerate(axes):
-        others = [a for a in fig.axes if a is not ax]
+        keep = [ax] + owner.get(ax, [])
+        others = [a for a in fig.axes if a not in keep]
         state = [a.get_visible() for a in others]
         for a in others:
             a.set_visible(False)
         title = ax.get_title()
         label = names[i] if names and i < len(names) else _slug(title)
         name = f"{stem}_{i + 1}_{label}.png"
-        bbox = ax.get_tightbbox(fig.canvas.get_renderer()).transformed(fig.dpi_scale_trans.inverted())
+        renderer = fig.canvas.get_renderer()
+        boxes = [a.get_tightbbox(renderer) for a in keep]
+        from matplotlib.transforms import Bbox
+        bbox = Bbox.union(boxes).transformed(fig.dpi_scale_trans.inverted())
         fig.savefig(os.path.join(folder, name), dpi=dpi, bbox_inches=bbox.padded(0.25))
         for a, v in zip(others, state):
             a.set_visible(v)

@@ -12,6 +12,11 @@ hexagons they cover. On what is left, this project answers:
 6. **Soft no-go costs:** how much distance should the drone spend to stay away from risky (but passable) ground?
 7. **Energy and turns:** which coverage path uses the least energy once every turn costs battery?
 8. **Emergency stops:** how many charges does the field take with a battery reserve kept for emergencies, and how far is the drone ever from a safe place to land?
+9. **Exact optimum:** how far are the coverage heuristics from the best possible tour? (integer linear programming)
+10. **Grid by the mission:** does choosing the grid by battery flights and energy, instead of by hexagon count, give a cheaper mission?
+11. **Segmentation uncertainty:** how much coverage does the drone give up to keep the chance of stopping on no-go ground low?
+12. **Border walk, two fences, reinforcement learning:** other ways to place the grid, from my mentor's notes and my multi-fence work.
+13. **Missions:** the planned flights as files a simulator or a real drone can fly.
 
 Both fields come from the same reference: my drone photo and its segmentation heatmap.
 
@@ -25,14 +30,33 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/02_real_field`](cases/02_real_field) | every planner on a real field, read from my segmentation heatmap of a drone photo |
 | [`cases/03_soft_no_go`](cases/03_soft_no_go) | risk-weighted routes: distance against risk, on both fields |
 | [`cases/04_energy_turns`](cases/04_energy_turns) | coverage paths optimized for energy (length + turning), an emergency battery reserve and safe landing spots, on both fields |
+| [`cases/05_exact_solver`](cases/05_exact_solver) | the coverage tour solved exactly (ILP), to measure how far the heuristics are from the optimum |
+| [`cases/06_mission_placement`](cases/06_mission_placement) | the grid chosen by battery flights and energy instead of hexagon count (new idea 1) |
+| [`cases/07_uncertainty`](cases/07_uncertainty) | coverage planned with the segmentation's no-go probability, trading coverage for risk (new idea 2) |
+| [`cases/08_border_walk`](cases/08_border_walk) | a hexagon pinned to points along the fence, with the twist varied at each one |
+| [`cases/09_two_fences`](cases/09_two_fences) | two fenced fields: one shared grid against a grid per field, one tour over both |
+| [`cases/10_rl_placement`](cases/10_rl_placement) | reinforcement learning (REINFORCE) for grid placement, against grid search, Monte Carlo and GA |
+| [`cases/11_mission_export`](cases/11_mission_export) | every flight as a QGroundControl plan and an ArduPilot waypoint file, ready for SITL and Gazebo |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
+
+## Demo
+
+[`demo/index.html`](demo/index.html) opens in any browser, with no install. Load one of the two example fields or upload your own image: the page finds the no-go zones from the colours, lays the hexagon grid over the field, finds the grid with the most hexagons, and plans one closed route around the no-go zones. Sliders set the hexagon size, twist and shift. `python demo/build_demo.py` rebuilds it after changing `demo/template.html`.
 
 ## Run
 
 ```bash
-pip install numpy pillow matplotlib
-python run_cases.py                 # runs all four cases into cases/
+pip install numpy pillow matplotlib highspy networkx
+python run_cases.py                 # runs cases 1-4 into cases/
+python cases/05_exact_solver/exact_tsp.py                 # each of cases 5-11 has its own script
+python cases/06_mission_placement/mission_placement.py
+python cases/07_uncertainty/uncertainty.py
+python cases/08_border_walk/border_walk.py
+python cases/09_two_fences/two_fences.py
+python cases/10_rl_placement/rl_placement.py
+python cases/plot_new_cases.py                            # charts for cases 5-10
+python cases/11_mission_export/export_missions.py         # mission files
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
 ```
@@ -70,6 +94,32 @@ Waypoints per unit area is $1/A$, so a hexagonal grid needs $1 - 2/2.60 \approx 
 5. **Least boundary for the area.** Hexagons divide a plane into equal cells with the shortest total edge length (the honeycomb theorem, Hales 2001), so cells hug an irregular fence and no-go boundary more closely than squares of the same area.
 
 Hexagonal grids are standard in ecology sampling and in UAV coverage for the same reasons (Birch et al. 2007; Kadioglu et al. 2019, who found hexagonal paths shorter than square-grid paths on large areas).
+
+## Problem formulation
+
+**Grid.** Hexagon centres of radius $r$ form a lattice, shifted by $(u, v)$ inside one lattice period and twisted by $\varphi$:
+
+$$c_{ij}(u, v, \varphi) = R(\varphi_0 + \varphi)\begin{pmatrix} 1.5\,r\,(j + u) \\ \sqrt{3}\,r\,(i + v) + (j \bmod 2)\,\tfrac{\sqrt{3}}{2}\,r \end{pmatrix} + c_0, \qquad (u, v) \in [0, 1)^2,\ \varphi \in [0°, 60°)$$
+
+where $R$ is a rotation and $\varphi_0 = 120°$ is the hexagon and grid twist of the earlier code. Beyond one period or 60° the pattern repeats, so this covers every distinct placement.
+
+**Waypoints.** With fence polygon $\Phi$ and no-go set $Z$ from the segmentation, the waypoints are $W = \{\, c \in \Phi : \text{less than 30\% of the hexagon at } c \text{ lies in } Z \,\}$. Two waypoints are joined when they are neighbours ($\sqrt{3}\,r$ apart) and the line between them misses $Z$. $D_{ij}$ is the shortest flight distance on that graph, and a straight line only where no detour exists.
+
+**Placement problem.** Let $N(u, v, \varphi)$ be the number of waypoints one path can reach. Cases 1-2 solve
+
+$$\max_{u, v, \varphi}\ N(u, v, \varphi)$$
+
+with ties broken by border-strip coverage and tour length. Case 6 instead minimises the mission's battery flights and energy subject to $N \ge N_{\max} - 3$.
+
+**Coverage problem.** Visit every waypoint once in a closed tour $\pi$ of minimum length, a travelling salesman problem on $D$:
+
+$$\min_{\pi}\ \sum_{k=1}^{n} D_{\pi_k \pi_{k+1}}, \qquad \pi_{n+1} = \pi_1$$
+
+As an integer linear program with $x_{ij} \in \{0, 1\}$ for each leg:
+
+$$\min \sum_{i<j} D_{ij}\, x_{ij} \quad \text{s.t.} \quad \sum_{j} x_{ij} = 2\ \ \forall i, \qquad \sum_{i \in S,\, j \notin S} x_{ij} \ge 2\ \ \forall\, S \subset W,\ 2 \le |S| \le n - 2$$
+
+**Energy and battery.** A tour's energy is $E(\pi) = L(\pi) + \beta \sum_k \theta_k$ with turn angles $\theta_k$, and with battery $B$ and reserve $\sigma$ every flight $F$ must satisfy $E(F) \le (1 - \sigma)\,B$.
 
 ## How it works
 
@@ -157,10 +207,12 @@ The single lowest-energy tour is cut into flights by the same dynamic programmin
 
 | Problem | Pick | Why |
 |---|---|---|
-| Grid placement | run grid search and the GA together | the GA found the most on the test field (235), grid search on the real field (404) |
+| Grid placement (most hexagons) | run the GA and REINFORCE together | the GA found the most on the test field (235), REINFORCE and the border walk on the real field (409) |
+| Grid placement (cheapest mission) | choose by battery flights, then energy (case 6) | one flight fewer and 3.4% less energy on the real field |
 | Start to goal | A\* | same shortest route as Dijkstra with less than half of its work (D\* Lite opened even fewer on the test field) |
 | Replanning | D\* Lite | its repair opened 5 to 26 hexagons on both fields, against 67 to 93 for A\* from scratch |
-| Shortest coverage path | 2-opt + Or-opt from both nearest neighbour and lawnmower rows, keep the shorter | within 3% (test field) and 5% (real field) of the lower bound |
+| Shortest coverage path | 2-opt + Or-opt from both nearest neighbour and lawnmower rows, keep the shorter | 1.7% above the proven optimum (test field), at most 2.0% above the proven bound (real field), in about a second |
+| Proving how good a tour is | ILP with subtour cuts, or its LP bound (case 5) | the optimum on 236 hexagons in 95 s; the bound on 405 hexagons in 5 s |
 | Lowest-energy coverage path | energy-aware 2-opt | 17 to 19% less energy than the shortest path |
 | Risky ground | A\* with $\lambda \approx 1$ to 10 | a route of the same length cuts the risk by 64% on the real field; on the test field 5% more distance cuts it by 39% |
 | Battery | sweep subzones, with a 20% emergency reserve in energy terms | the reserve costs 2 extra flights on the test field and 4 on the real field |
@@ -181,6 +233,11 @@ The single lowest-energy tour is cut into flights by the same dynamic programmin
 | Battery 250: flights by distance (sweep) | 4 | 7 |
 | Battery 250: flights by energy, no reserve / 20% reserve | 6 / 8 | 11 / 15 |
 | Safe landing hexagons; worst distance to one | 88; 10.4 | 145; 17.3 |
+| Exact coverage optimum or proven bound (case 5) | 826.1 (optimum) | 1436.4 (bound) |
+| Grid by the mission: hexagons, flights, flight energy (case 6) | 232, 8, 1352 (was 235, 8, 1418) | 407, 14, 2597 (was 404, 15, 2687) |
+| Hexagons with at most 1 expected no-go stop (case 7) | 54 | 142 |
+| Border walk: hexagons, border strip (case 8) | 234, 70.0% | 409, 65.6% |
+| Best REINFORCE run (case 10) | 231 | 409 |
 
 Details and charts are in each case folder.
 
@@ -204,25 +261,38 @@ Removed from this repo because they no longer run correctly (they stay in the gi
 
 `test_3_anim(works).py` and `test_12(works).py` still run and are kept as the earlier fence-fitting experiments.
 
+## Limitations
+
+- **The test field is generated.** It follows the layout of my drone photo, but it isn't the photo, and the real field comes from one heatmap without the original image.
+- **The energy model is assumed.** The turn cost (2 distance units per radian) and the 20% reserve are my choices, not measured on a drone. Flying the case 11 missions in a simulator would check them.
+- **The coverage heuristics are not optimal.** Case 5 measures the gap: 1.7% on the test field and at most 2.0% on the real field, and up to 6.7% on one small window.
+- **The no-go probability mixes two things.** In case 7, a hexagon that is partly covered by a no-go zone and a hexagon the segmentation is unsure about both get a middle value.
+- **One drone, no wind.** Several drones, charging pads and wind are on the to-do list.
+- **Random searches depend on their seed.** Monte Carlo, the GA and REINFORCE can land on different placements from run to run; case 10 runs three seeds to show the spread.
+
 ## To-do
 
-Done so far: hexagon grid and placement search, no-go zones from segmentation, start-to-goal planners, replanning, coverage paths, battery subzones, soft no-go costs, energy and turns, emergency stops.
+Done: hexagon grid and placement search, no-go zones from segmentation, start-to-goal planners, replanning, coverage paths, battery subzones, soft no-go costs, energy and turns, emergency stops, and the list below.
 
-- [ ] **Novel direction 1: choose the grid by the mission.** Search the twist and shift for the fewest battery flights or the least energy of the whole mission, not the most hexagons. Hexagon coverage papers so far fix the grid (Kadioglu et al. 2019; Cho et al. 2022; Sepúlveda & Ruz 2026), and sweep-angle work covers lawnmower paths only (Yang et al. 2025).
-- [ ] **Novel direction 2: plan with segmentation uncertainty.** Treat each hexagon's heatmap value as the chance it is no-go and keep the route's risk of entering one below a set level. Coverage planners that use segmentation treat it as a hard mask (Lara-Molina 2025); risk-bounded planning exists only for point-to-point flights (Wu et al. 2021).
-- [ ] **TSP with integer linear programming** on a small field, to measure how far the coverage heuristics are from the true optimum (from my mentor's notes; do this before Gazebo)
-- [ ] **Second fence:** run the placement and coverage on two fences at once, as in my multi-fence work
-- [ ] **A point that walks around the border:** anchor the grid to points along the fence and vary the twist at each one, instead of only scoring the border strip
-- [ ] **Reinforcement learning for placement:** try RL as another way to choose the shift and twist, next to grid search, Monte Carlo and GA
-- [ ] **Problem formulation section:** state the placement and coverage problems in maths at the top of this README
-- [ ] **Limitations section:** the test field is generated; the turn cost (2 per radian) and the 20% reserve are assumptions; the heuristics are not yet checked against an exact solver
-- [ ] **Simulation in Gazebo** (needs research first)
-  - [ ] Choose the stack: Gazebo with ArduPilot SITL or PX4 SITL, and the ROS 2 version to use
-  - [ ] Build a world from the field image and its no-go zones
-  - [ ] Turn hexagon centres into GPS waypoints (field units to latitude and longitude)
-  - [ ] Fly the shortest and the lowest-energy paths and log time, distance and battery
+- [x] **New idea 1: choose the grid by the mission** ([case 6](cases/06_mission_placement)). On the real field: 14 flights instead of 15, 3.4% less energy and 3 more hexagons. Hexagon coverage papers so far fix the grid (Kadioglu et al. 2019; Cho et al. 2022; Sepúlveda & Ruz 2026), and sweep-angle work covers lawnmower paths only (Yang et al. 2025).
+- [x] **New idea 2: plan with segmentation uncertainty** ([case 7](cases/07_uncertainty)). Coverage against the expected number of no-go stops; at most one expected no-go stop keeps about a third of the field. Coverage planners that use segmentation treat it as a hard mask (Lara-Molina 2025); risk-bounded planning exists only for point-to-point flights (Wu et al. 2021).
+- [x] **TSP with integer linear programming** ([case 5](cases/05_exact_solver)). The planner is within 1.7% of the proven optimum (test field) and 2.0% of the proven bound (real field).
+- [x] **Second fence** ([case 9](cases/09_two_fences)). A grid per fence fits 6% more hexagons than one shared grid.
+- [x] **A point that walks around the border** ([case 8](cases/08_border_walk)). 409 hexagons on the real field, the most of any search, but less border coverage.
+- [x] **Reinforcement learning for placement** ([case 10](cases/10_rl_placement)). REINFORCE beat all earlier searches on the real field and trailed the GA on the test field.
+- [x] **Problem formulation section** (above)
+- [x] **Limitations section** (above)
+- [ ] **Simulation in Gazebo**
+  - [x] Choose the stack: ArduPilot SITL with Gazebo, since the mission files load in it and in QGroundControl
+  - [x] Turn hexagon centres into GPS waypoints ([case 11](cases/11_mission_export))
+  - [ ] Install ArduPilot SITL and the Gazebo plugin on my computer and build a world from the field image and its no-go zones
+  - [ ] Fly the shortest and the lowest-energy missions and log time, distance and battery
   - [ ] Compare the simulated battery use with the energy model (turn cost of 2 per radian)
   - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
+- [x] **Web demo** ([demo/index.html](demo/index.html)): upload a field image and see the hexagon grid, no-go zones and the route
+- [ ] Score border coverage for every placement in the border walk, not only the finalists
+- [ ] A reinforcement learning policy that reads the field image, so it carries over to new fields
+- [ ] Separate "partly no-go" from "unsure" in the no-go probability (a calibrated segmentation model)
 - [ ] Wind: legs cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in Alyassi et al.)
 - [ ] Hexagon size from the camera footprint (flight height and field of view)
 - [ ] Several drones sharing a few charging pads, a scheduling problem (see DClEVerNet for a learning-based approach)
@@ -255,6 +325,11 @@ Done so far: hexagon grid and placement search, no-go zones from segmentation, s
 - R. Kershner, "The number of circles covering a set," *American Journal of Mathematics*, vol. 61, no. 3, pp. 665–671, 1939. (hexagonal arrangement is the thinnest covering by equal circles)
 - T. C. Hales, "The honeycomb conjecture," *Discrete & Computational Geometry*, vol. 25, pp. 1–22, 2001.
 - C. P. D. Birch, S. P. Oom and J. A. Beecham, "Rectangular and hexagonal grids used for observation, experiment and simulation in ecology," *Ecological Modelling*, vol. 206, no. 3–4, pp. 347–359, 2007.
+- G. Dantzig, R. Fulkerson and S. Johnson, "Solution of a large-scale traveling-salesman problem," *Journal of the Operations Research Society of America*, vol. 2, no. 4, pp. 393–410, 1954. (subtour elimination ILP)
+- M. Held and R. M. Karp, "The traveling-salesman problem and minimum spanning trees," *Operations Research*, vol. 18, no. 6, pp. 1138–1162, 1970. (Held-Karp lower bound)
+- M. Stoer and F. Wagner, "A simple min-cut algorithm," *Journal of the ACM*, vol. 44, no. 4, pp. 585–591, 1997. (finding violated subtour constraints)
+- Q. Huangfu and J. A. J. Hall, "Parallelizing the dual revised simplex method," *Mathematical Programming Computation*, vol. 10, pp. 119–142, 2018. (HiGHS solver)
+- R. J. Williams, "Simple statistical gradient-following algorithms for connectionist reinforcement learning," *Machine Learning*, vol. 8, pp. 229–256, 1992. (REINFORCE)
 
 ## Files
 
@@ -263,6 +338,9 @@ Done so far: hexagon grid and placement search, no-go zones from segmentation, s
 | `hex_path_planning.py` | grid, segmentation, graph, all planners, placement search, battery, soft costs, energy |
 | `plot_results.py` | matplotlib charts |
 | `make_visuals.py` | interactive page `index.html` |
-| `run_cases.py` | runs all four cases into `cases/`, drawing the honeycomb over each field |
+| `run_cases.py` | runs cases 1-4 into `cases/`, drawing the honeycomb over each field |
+| `cases/05_exact_solver/exact_tsp.py` … `cases/11_mission_export/export_missions.py` | one script per case 5-11 |
+| `cases/plot_new_cases.py` | charts for cases 5-10 |
+| `demo/index.html`, `demo/template.html`, `demo/build_demo.py` | the browser demo, its source and the script that embeds the example fields |
 | `test_3_anim(works).py`, `test_12(works).py` | earlier fence-fitting experiments |
 | `Problem Statement.docx`, `Hexagon Grid.docx` | the original problem statement and notes |
