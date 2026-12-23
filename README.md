@@ -26,7 +26,7 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/03_soft_no_go`](cases/03_soft_no_go) | risk-weighted routes: distance against risk, on both fields |
 | [`cases/04_energy_turns`](cases/04_energy_turns) | coverage paths optimized for energy (length + turning), an emergency battery reserve and safe landing spots, on both fields |
 
-![Test field routes](cases/01_test_field/routes.png)
+![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
 ## Run
 

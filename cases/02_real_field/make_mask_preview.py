@@ -32,5 +32,6 @@ for ax in axes:
     ax.set_xticks([])
     ax.set_yticks([])
 fig.tight_layout(rect=(0, 0, 1, 0.95))
-fig.savefig("mask_preview.png", dpi=100)
-print("mask_preview.png")
+import plot_results
+for name, _ in plot_results.save_panels(fig, "mask_preview.png", dpi=100, names=["heatmap", "lines_removed", "no_go_mask"]):
+    print(name)

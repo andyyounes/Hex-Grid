@@ -2,8 +2,25 @@
 
 Hard no-go zones stay blocked. Some ground is risky but passable: on the test field that is the dirt roads (vehicles) and the ground right next to shrubs; on the real field it is heatmap colour between cyan and yellow. Each edge costs its length times (1 + lambda x mean risk), and A\* finds the cheapest route for lambda = 0, 1, 3 and 10. Both fields come from my drone photo.
 
-![Test field](test_field_soft_no_go.png)
-![Real field](real_field_soft_no_go.png)
+### Test field
+
+**Routes for each lambda over the risk map**
+
+![Routes for each lambda over the risk map](charts/test_field_soft_no_go_1_routes.png)
+
+**Distance against risk**
+
+![Distance against risk](charts/test_field_soft_no_go_2_trade_off.png)
+
+### Real field
+
+**Routes for each lambda over the risk map**
+
+![Routes for each lambda over the risk map](charts/real_field_soft_no_go_1_routes.png)
+
+**Distance against risk**
+
+![Distance against risk](charts/real_field_soft_no_go_2_trade_off.png)
 
 | lambda | Test field: length / risk exposure | Real field: length / risk exposure |
 |---|---|---|

@@ -2,7 +2,7 @@
 Builds index.html: an interactive page with the hexagon grid, the no-go hexagons and
 every route (tap a hexagon to plan A* to it). The matplotlib charts are in plot_results.py.
 
-  python make_visuals.py     -> results.json, routes.png, comparison.png, index.html
+  python make_visuals.py     -> results.json, charts/ (one image per chart), index.html
 """
 
 import copy

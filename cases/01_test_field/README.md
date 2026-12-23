@@ -8,9 +8,67 @@ The no-go zones are segmented from the image's colours, the way a real orthophot
 - **Building:** red roof, red clearly above green and blue.
 - **Dirt roads:** bright, low-saturation pixels. These are a soft cost (case 3), not blocked.
 
-![Field and segmentation](field_preview.png)
-![Routes](routes.png)
-![Comparison](comparison.png)
+### The field
+
+**Generated field, modelled on my drone photo**
+
+![Generated field, modelled on my drone photo](charts/field_preview_1_field.png)
+
+**Segmentation**
+
+![Segmentation](charts/field_preview_2_segmentation.png)
+
+### Routes
+
+**Before: original grid, straight-line nearest neighbour**
+
+![Before: original grid, straight-line nearest neighbour](charts/routes_1_before.png)
+
+**After: optimized grid, one path going around no-go zones**
+
+![After: optimized grid, one path going around no-go zones](charts/routes_2_after.png)
+
+**Start to goal with each planner**
+
+![Start to goal with each planner](charts/routes_3_start_to_goal.png)
+
+**New no-go zone found mid-flight: D* Lite repair**
+
+![New no-go zone found mid-flight: D* Lite repair](charts/routes_4_replanning.png)
+
+**Battery subzones**
+
+![Battery subzones](charts/routes_5_battery.png)
+
+**Drone allowed to fly over no-go zones**
+
+![Drone allowed to fly over no-go zones](charts/routes_6_fly_over.png)
+
+### Algorithm comparison
+
+**Start to goal: route length**
+
+![Start to goal: route length](charts/comparison_1_route_length.png)
+
+**Start to goal: hexagons opened**
+
+![Start to goal: hexagons opened](charts/comparison_2_hexagons_opened.png)
+
+**Replanning: hexagons opened**
+
+![Replanning: hexagons opened](charts/comparison_3_replanning.png)
+
+**Coverage path length**
+
+![Coverage path length](charts/comparison_4_coverage.png)
+
+**Battery subzones: total distance**
+
+![Battery subzones: total distance](charts/comparison_5_battery.png)
+
+**Grid placement search**
+
+![Grid placement search](charts/comparison_6_placement_search.png)
 
 | | Result |
 |---|---|

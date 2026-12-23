@@ -45,12 +45,12 @@ def field_preview(path):
     axes[0].imshow(img)
     axes[0].set_title("Generated field (modelled on my drone photo)")
     axes[1].imshow(seg)
-    axes[1].set_title("Segmentation: shrubs (red), building (yellow) = no-go; roads (blue) = soft cost")
+    axes[1].set_title("Segmentation: shrubs (red) and building (yellow) are no-go,\nroads (blue) are a soft cost")
     for ax in axes:
         ax.set_xticks([])
         ax.set_yticks([])
     fig.tight_layout()
-    fig.savefig(path, dpi=100)
+    plot_results.save_panels(fig, path, dpi=100, names=["field", "segmentation"])
     plt.close(fig)
 
 

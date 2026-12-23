@@ -29,6 +29,40 @@ BACKGROUND = None        # path of the field image to show faintly under the hon
 FLIGHT_COLORS = ["#e63946", "#2a9d8f", "#1d3557", "#f4a261", "#9b5de5", "#555555"]
 
 
+def _slug(text, n=40):
+    import re
+    first = text.split("\n")[0].lower()
+    first = re.sub(r"^\d+\.\s*", "", first)
+    return re.sub(r"[^a-z0-9]+", "_", first).strip("_")[:n].rstrip("_")
+
+
+def save_panels(fig, path, dpi=110, names=None):
+    """Save every panel of fig as its own image in a charts/ folder next to path.
+
+    routes.png -> charts/routes_1_<name>.png, charts/routes_2_<name>.png, ...
+    Returns the list of (file name, panel title)."""
+    folder = os.path.join(os.path.dirname(path) or ".", "charts")
+    os.makedirs(folder, exist_ok=True)
+    stem = os.path.splitext(os.path.basename(path))[0]
+    axes = [a for a in fig.axes if a.get_visible() and a.axison]
+    fig.canvas.draw()
+    saved = []
+    for i, ax in enumerate(axes):
+        others = [a for a in fig.axes if a is not ax]
+        state = [a.get_visible() for a in others]
+        for a in others:
+            a.set_visible(False)
+        title = ax.get_title()
+        label = names[i] if names and i < len(names) else _slug(title)
+        name = f"{stem}_{i + 1}_{label}.png"
+        bbox = ax.get_tightbbox(fig.canvas.get_renderer()).transformed(fig.dpi_scale_trans.inverted())
+        fig.savefig(os.path.join(folder, name), dpi=dpi, bbox_inches=bbox.padded(0.25))
+        for a, v in zip(others, state):
+            a.set_visible(v)
+        saved.append((name, title.replace("\n", " ")))
+    return saved
+
+
 def draw_grid(ax, cells, rotation, fence):
     if BACKGROUND and os.path.exists(BACKGROUND):
         ax.imshow(plt.imread(BACKGROUND), extent=[0, hp.field_size, 0, hp.field_size], alpha=0.55, zorder=0)
@@ -133,7 +167,7 @@ def plot_routes(data, path="routes.png"):
                  f"vs {best['length']:.1f} going around")
 
     fig.tight_layout()
-    fig.savefig(path, dpi=110)
+    save_panels(fig, path, names=["before", "after", "start_to_goal", "replanning", "battery", "fly_over"])
     return fig
 
 
@@ -218,7 +252,7 @@ def plot_comparison(data, path="comparison.png"):
     ax.set_title("Grid placement search: shift and twist")
 
     fig.tight_layout()
-    fig.savefig(path, dpi=110)
+    save_panels(fig, path, names=["route_length", "hexagons_opened", "replanning", "coverage", "battery", "placement_search"])
     return fig
 
 
@@ -258,7 +292,7 @@ def plot_soft(data, path="soft_no_go.png"):
     ax.set_ylabel("risk exposure (sum of length x risk)")
     ax.set_title("Trade-off: a little more distance buys a lot less risk")
     fig.tight_layout()
-    fig.savefig(path, dpi=110)
+    save_panels(fig, path, names=["routes", "trade_off"])
     return fig
 
 
@@ -294,7 +328,7 @@ def plot_energy(data, path="energy_turns.png"):
     ax.set_title(f"Lowest energy: {short.get(best, best)} + energy 2-opt\n"
                  f"length {b['length']:.1f}, turning {b['turning_deg']:.0f} deg, {b['turns']} turns")
     fig.tight_layout()
-    fig.savefig(path, dpi=110)
+    save_panels(fig, path, names=["energy", "turning", "lowest_energy_path"])
     return fig
 
 
@@ -331,7 +365,7 @@ def plot_emergency(data, path="emergency_stops.png"):
     ax.set_ylabel("flights (battery charges)")
     ax.set_title(f"Flights needed with battery {em['battery_limit']:.0f}")
     fig.tight_layout()
-    fig.savefig(path, dpi=110)
+    save_panels(fig, path, names=["safe_landing", "flights"])
     plt.close(fig)
     return fig
 

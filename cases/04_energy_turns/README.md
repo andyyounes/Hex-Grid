@@ -4,8 +4,33 @@
 
 A drone slows down and uses extra battery at every turn. Energy is modelled as path length plus 2 distance units per radian of turning, and an energy-aware 2-opt optimizes that instead of length. It starts from three paths: the shortest path, the shortest path started from lawnmower rows, and plain lawnmower rows.
 
-![Test field](test_field_energy_turns.png)
-![Real field](real_field_energy_turns.png)
+### Test field
+
+**Energy before and after energy 2-opt**
+
+![Energy before and after energy 2-opt](charts/test_field_energy_turns_1_energy.png)
+
+**Total turning**
+
+![Total turning](charts/test_field_energy_turns_2_turning.png)
+
+**Lowest-energy path**
+
+![Lowest-energy path](charts/test_field_energy_turns_3_lowest_energy_path.png)
+
+### Real field
+
+**Energy before and after energy 2-opt**
+
+![Energy before and after energy 2-opt](charts/real_field_energy_turns_1_energy.png)
+
+**Total turning**
+
+![Total turning](charts/real_field_energy_turns_2_turning.png)
+
+**Lowest-energy path**
+
+![Lowest-energy path](charts/real_field_energy_turns_3_lowest_energy_path.png)
 
 | Field | Path | Energy | Length | Turning | Turns |
 |---|---|---|---|---|---|
@@ -23,8 +48,25 @@ Two safety questions on top of energy:
 1. **Emergency reserve.** 20% of the battery (250 energy units) is kept back for emergencies, so each flight may use at most 200. The lowest-energy tour is cut into flights by dynamic programming (fewest flights first).
 2. **Safe landing.** A hexagon is a safe landing spot when all six neighbours are free and the ground under it is low risk. For each route, the distance from every stop to the nearest safe spot is measured.
 
-![Test field](test_field_emergency_stops.png)
-![Real field](real_field_emergency_stops.png)
+### Test field
+
+**Safe landing hexagons and flights with a 20% reserve**
+
+![Safe landing hexagons and flights with a 20% reserve](charts/test_field_emergency_stops_1_safe_landing.png)
+
+**Flights needed**
+
+![Flights needed](charts/test_field_emergency_stops_2_flights.png)
+
+### Real field
+
+**Safe landing hexagons and flights with a 20% reserve**
+
+![Safe landing hexagons and flights with a 20% reserve](charts/real_field_emergency_stops_1_safe_landing.png)
+
+**Flights needed**
+
+![Flights needed](charts/real_field_emergency_stops_2_flights.png)
 
 | | Test field | Real field |
 |---|---|---|
