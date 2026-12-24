@@ -149,14 +149,27 @@ def hold_while(drone, target, busy, state, dt=0.05):
     return p, yaw, v, False
 
 
-def sees_whole_field(rgb, calib):
-    """True when all three calibration squares show and the fence walls stay clear of the image edge."""
+def field_box_px(A, calib):
+    """Pixel corners of the square that the three calibration squares mark out around the field."""
+    a = max(abs(c) for xy in calib.values() for c in xy)
+    corners = np.array([[-a, -a], [a, -a], [a, a], [-a, a]], float)
+    u, v = apply(inverse(A), corners[:, 0], corners[:, 1])
+    return np.stack([u, v], axis=1)
+
+
+def sees_whole_field(rgb, calib, margin_px=3):
+    """True when all three calibration squares show and the square they mark out around the field lies
+    inside the photo. Anything outside that square (the drone's own legs, the plane's edge) is ignored."""
     m = color_masks(rgb)
     if any(largest_blob_centroid(m[name]) is None for name in calib):
         return False
-    edge = np.zeros_like(m["blue"])
-    edge[:4], edge[-4:], edge[:, :4], edge[:, -4:] = True, True, True, True
-    return not (m["blue"] & edge).any() and m["blue"].sum() > 50
+    try:
+        box = field_box_px(pixel_to_world(m, calib), calib)
+    except (SystemExit, np.linalg.LinAlgError):
+        return False
+    h, w = rgb.shape[:2]
+    return bool((box[:, 0] >= margin_px).all() and (box[:, 0] < w - margin_px).all()
+                and (box[:, 1] >= margin_px).all() and (box[:, 1] < h - margin_px).all())
 
 
 def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0, save_dir=None):
@@ -276,6 +289,10 @@ def build_planner_inputs(img, calib, scale, margin_m=1.0):
     import cv2
     masks = color_masks(img)
     A = pixel_to_world(masks, calib)
+    keep = np.zeros(img.shape[:2], np.uint8)                  # only look inside the calibration square
+    cv2.fillPoly(keep, [np.round(field_box_px(A, calib)).astype(np.int32)], 1)
+    for name in ("red", "blue"):
+        masks[name] = masks[name] & keep.astype(bool)
     poly_px, inside = fence_from_walls(masks["blue"])
     fx_m, fy_m = apply(A, poly_px[:, 0], poly_px[:, 1])
     origin = np.array([fx_m.min() - margin_m, fy_m.min() - margin_m])
