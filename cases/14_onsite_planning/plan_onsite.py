@@ -642,7 +642,10 @@ def main():
         json.dump(TRACE, f)
     try:
         plot_trajectory(TRACE, p, inp, a.scale, out_dir, a.field)
-        print(f"trajectory charts saved in {os.path.join(out_dir, 'charts')}")
+        folder = os.path.join(out_dir, "charts")
+        print(f"trajectory charts saved in {folder}")
+        if a.backend != "simulate" and sys.platform == "win32":
+            os.startfile(os.path.join(folder, f"trajectory_{a.field}_1_top.png"))    # open the top view
     except Exception as e:                                        # a chart must never stop the run
         print(f"could not draw the trajectory: {e}")
     if qlabs is not None:

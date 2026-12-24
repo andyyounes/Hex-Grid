@@ -563,7 +563,10 @@ def main():
                     try:
                         import plot_auction
                         saved = plot_auction.trajectory(r, out, name[:-5])
-                        print(f"  trajectory charts: {', '.join(saved)}")
+                        folder = os.path.join(out, "charts")
+                        print(f"  trajectory charts saved in {folder}: {', '.join(saved)}")
+                        if a.backend != "kinematic" and sys.platform == "win32":
+                            os.startfile(os.path.join(folder, saved[0]))     # open the top view
                     except Exception as e:           # a chart must never stop the run
                         print(f"  could not draw the trajectory: {e}")
     with open(os.path.join(out, "summary.json"), "w") as f:
