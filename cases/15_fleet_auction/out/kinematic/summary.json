@@ -3,1592 +3,1529 @@
   "method": "zones",
   "drones": 2,
   "fault": null,
-  "time_s": 696.2,
-  "hexagons": 243,
-  "visited": 243,
+  "time_s": 607.1,
+  "hexagons": 232,
+  "visited": 232,
   "coverage": 1.0,
   "messages": 0,
-  "hold_s": 3.1,
+  "hold_s": 7.2,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.39,
+  "min_separation_m": 1.31,
   "events": [
    {
-    "t": 66.0,
+    "t": 62.1,
     "what": "plan shared, flights shared out by zones",
     "queues": [
      [
-      0,
-      3,
       6,
-      4,
-      5
-     ],
-     [
-      7,
-      1,
-      2
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 4",
-     178.1,
-     297.2
-    ],
-    [
-     "flight 7",
-     327.2,
-     420.5
-    ],
-    [
-     "flight 5",
-     450.5,
-     560.5
-    ],
-    [
-     "flight 6",
-     590.6,
-     696.2
-    ]
-   ],
-   "1": [
-    [
-     "flight 8",
-     66.0,
-     183.7
-    ],
-    [
-     "flight 2",
-     213.7,
-     343.0
-    ],
-    [
-     "flight 3",
-     373.0,
-     496.6
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -0.7745594098817894,
-    0.42489059775657956
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "lpt",
-  "drones": 2,
-  "fault": null,
-  "time_s": 604.5,
-  "hexagons": 243,
-  "visited": 243,
-  "coverage": 1.0,
-  "messages": 0,
-  "hold_s": 0.0,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 0.99,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by lpt",
-    "queues": [
-     [
-      0,
-      1,
-      4,
-      7
-     ],
-     [
       2,
-      3,
-      5,
-      6
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 2",
-     178.1,
-     302.5
-    ],
-    [
-     "flight 5",
-     332.5,
-     442.0
-    ],
-    [
-     "flight 8",
-     472.0,
-     584.8
-    ]
-   ],
-   "1": [
-    [
-     "flight 3",
-     66.0,
-     188.4
-    ],
-    [
-     "flight 4",
-     218.4,
-     342.1
-    ],
-    [
-     "flight 6",
-     372.1,
-     478.0
-    ],
-    [
-     "flight 7",
-     508.0,
-     604.5
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -0.7745594098817894,
-    0.42489059775657956
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "auction",
-  "drones": 2,
-  "fault": null,
-  "time_s": 617.5,
-  "hexagons": 243,
-  "visited": 243,
-  "coverage": 1.0,
-  "messages": 16,
-  "hold_s": 2.7,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.0,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by auction",
-    "queues": [
-     [
-      6,
-      4,
-      2,
-      1
-     ],
-     [
-      0,
-      5,
-      7,
-      3
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 7",
-     66.0,
-     172.9
-    ],
-    [
-     "flight 5",
-     202.9,
-     312.3
-    ],
-    [
-     "flight 3",
-     342.3,
-     461.4
-    ],
-    [
-     "flight 2",
-     491.4,
-     617.5
-    ]
-   ],
-   "1": [
-    [
-     "flight 1",
-     66.0,
-     135.8
-    ],
-    [
-     "flight 6",
-     165.8,
-     274.4
-    ],
-    [
-     "flight 8",
-     304.4,
-     420.0
-    ],
-    [
-     "flight 4",
-     450.0,
-     574.6
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -0.7745594098817894,
-    0.42489059775657956
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "zones",
-  "drones": 2,
-  "fault": 2,
-  "time_s": 696.2,
-  "hexagons": 243,
-  "visited": 206,
-  "coverage": 0.848,
-  "messages": 0,
-  "hold_s": 1.0,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.39,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by zones",
-    "queues": [
-     [
-      0,
-      3,
-      6,
-      4,
-      5
-     ],
-     [
-      7,
       1,
-      2
-     ]
-    ]
-   },
-   {
-    "t": 326.1,
-    "what": "drone 2 fault, returns to its pad",
-    "drone": 1,
-    "xy": [
-     -4.502,
-     3.689
-    ],
-    "unfinished_hexagons": 37,
-    "unfinished_flights": [
-     "rest of flight 2",
-     "flight 3"
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 4",
-     178.1,
-     297.2
-    ],
-    [
-     "flight 7",
-     327.2,
-     420.5
-    ],
-    [
-     "flight 5",
-     450.5,
-     560.5
-    ],
-    [
-     "flight 6",
-     590.6,
-     696.2
-    ]
-   ],
-   "1": [
-    [
-     "flight 8",
-     66.0,
-     183.7
-    ],
-    [
-     "flight 2",
-     213.7,
-     326.1
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -0.7745594098817894,
-    0.42489059775657956
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "lpt",
-  "drones": 2,
-  "fault": 2,
-  "time_s": 584.8,
-  "hexagons": 243,
-  "visited": 178,
-  "coverage": 0.733,
-  "messages": 0,
-  "hold_s": 0.0,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 0.99,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by lpt",
-    "queues": [
-     [
-      0,
-      1,
-      4,
-      7
-     ],
-     [
-      2,
-      3,
-      5,
-      6
-     ]
-    ]
-   },
-   {
-    "t": 294.7,
-    "what": "drone 2 fault, returns to its pad",
-    "drone": 1,
-    "xy": [
-     -0.544,
-     -4.505
-    ],
-    "unfinished_hexagons": 65,
-    "unfinished_flights": [
-     "rest of flight 4",
-     "flight 6",
-     "flight 7"
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 2",
-     178.1,
-     302.5
-    ],
-    [
-     "flight 5",
-     332.5,
-     442.0
-    ],
-    [
-     "flight 8",
-     472.0,
-     584.8
-    ]
-   ],
-   "1": [
-    [
-     "flight 3",
-     66.0,
-     188.4
-    ],
-    [
-     "flight 4",
-     218.4,
-     294.7
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -0.7745594098817894,
-    0.42489059775657956
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "auction",
-  "drones": 2,
-  "fault": 2,
-  "time_s": 911.8,
-  "hexagons": 243,
-  "visited": 243,
-  "coverage": 1.0,
-  "messages": 17,
-  "hold_s": 2.7,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.54,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by auction",
-    "queues": [
-     [
-      6,
-      4,
-      2,
-      1
-     ],
-     [
-      0,
-      5,
-      7,
-      3
-     ]
-    ]
-   },
-   {
-    "t": 304.4,
-    "what": "drone 2 fault, returns to its pad",
-    "drone": 1,
-    "xy": [
-     -0.786,
-     0.435
-    ],
-    "unfinished_hexagons": 68,
-    "unfinished_flights": [
-     "rest of flight 8",
-     "flight 4"
-    ],
-    "reauction": {
-     "rest of flight 8": "drone 1",
-     "flight 4": "drone 1"
-    }
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 7",
-     66.0,
-     172.9
-    ],
-    [
-     "flight 5",
-     202.9,
-     312.3
-    ],
-    [
-     "flight 3",
-     342.3,
-     461.4
-    ],
-    [
-     "flight 2",
-     491.4,
-     617.5
-    ],
-    [
-     "rest of flight 8",
-     647.5,
-     760.9
-    ],
-    [
-     "flight 4",
-     791.0,
-     911.8
-    ]
-   ],
-   "1": [
-    [
-     "flight 1",
-     66.0,
-     135.8
-    ],
-    [
-     "flight 6",
-     165.8,
-     274.4
-    ],
-    [
-     "flight 8",
-     304.4,
-     304.4
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -0.7745594098817894,
-    0.42489059775657956
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "zones",
-  "drones": 3,
-  "fault": null,
-  "time_s": 560.6,
-  "hexagons": 243,
-  "visited": 243,
-  "coverage": 1.0,
-  "messages": 0,
-  "hold_s": 10.0,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.04,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by zones",
-    "queues": [
-     [
-      0,
-      3,
-      6,
-      4
-     ],
-     [
-      5,
-      7
-     ],
-     [
-      1,
-      2
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 4",
-     178.1,
-     297.2
-    ],
-    [
-     "flight 7",
-     327.2,
-     420.5
-    ],
-    [
-     "flight 5",
-     450.5,
-     560.5
-    ]
-   ],
-   "1": [
-    [
-     "flight 6",
-     66.0,
-     182.5
-    ],
-    [
-     "flight 8",
-     212.5,
-     326.8
-    ]
-   ],
-   "2": [
-    [
-     "flight 2",
-     66.0,
-     199.0
-    ],
-    [
-     "flight 3",
-     229.0,
-     353.7
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -1.1627879775355703,
-    1.8737793371901823
-   ],
-   [
-    0.6743293295518125,
-    0.036662030102798226
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5,
-   3.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "lpt",
-  "drones": 3,
-  "fault": null,
-  "time_s": 464.4,
-  "hexagons": 243,
-  "visited": 243,
-  "coverage": 1.0,
-  "messages": 0,
-  "hold_s": 4.1,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 0.99,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by lpt",
-    "queues": [
-     [
-      0,
-      1,
-      5
-     ],
-     [
-      2,
-      7
-     ],
-     [
-      3,
-      4,
-      6
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 2",
-     178.1,
-     302.5
-    ],
-    [
-     "flight 6",
-     332.5,
-     436.8
-    ]
-   ],
-   "1": [
-    [
-     "flight 3",
-     66.0,
-     191.3
-    ],
-    [
-     "flight 8",
-     221.3,
-     335.7
-    ]
-   ],
-   "2": [
-    [
-     "flight 4",
-     66.0,
-     192.4
-    ],
-    [
-     "flight 5",
-     222.4,
-     336.9
-    ],
-    [
-     "flight 7",
-     366.9,
-     464.3
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -1.1627879775355703,
-    1.8737793371901823
-   ],
-   [
-    0.6743293295518125,
-    0.036662030102798226
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5,
-   3.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "auction",
-  "drones": 3,
-  "fault": null,
-  "time_s": 485.0,
-  "hexagons": 243,
-  "visited": 243,
-  "coverage": 1.0,
-  "messages": 48,
-  "hold_s": 9.1,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.13,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by auction",
-    "queues": [
-     [
-      5,
-      2
-     ],
-     [
-      0,
-      4,
-      3
-     ],
-     [
-      6,
-      7,
-      1
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 6",
-     66.0,
-     184.9
-    ],
-    [
-     "flight 3",
-     214.9,
-     334.0
-    ]
-   ],
-   "1": [
-    [
-     "flight 1",
-     66.0,
-     136.2
-    ],
-    [
-     "flight 5",
-     166.2,
-     280.5
-    ],
-    [
-     "flight 4",
-     310.5,
-     433.5
-    ]
-   ],
-   "2": [
-    [
-     "flight 7",
-     66.0,
-     174.9
-    ],
-    [
-     "flight 8",
-     204.9,
-     322.8
-    ],
-    [
-     "flight 2",
-     352.8,
-     484.9
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -1.1627879775355703,
-    1.8737793371901823
-   ],
-   [
-    0.6743293295518125,
-    0.036662030102798226
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5,
-   3.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "zones",
-  "drones": 3,
-  "fault": 2,
-  "time_s": 560.6,
-  "hexagons": 243,
-  "visited": 227,
-  "coverage": 0.934,
-  "messages": 0,
-  "hold_s": 10.0,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.04,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by zones",
-    "queues": [
-     [
-      0,
-      3,
-      6,
-      4
-     ],
-     [
-      5,
-      7
-     ],
-     [
-      1,
-      2
-     ]
-    ]
-   },
-   {
-    "t": 272.0,
-    "what": "drone 2 fault, returns to its pad",
-    "drone": 1,
-    "xy": [
-     5.237,
-     4.524
-    ],
-    "unfinished_hexagons": 16,
-    "unfinished_flights": [
-     "rest of flight 8"
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 4",
-     178.1,
-     297.2
-    ],
-    [
-     "flight 7",
-     327.2,
-     420.5
-    ],
-    [
-     "flight 5",
-     450.5,
-     560.5
-    ]
-   ],
-   "1": [
-    [
-     "flight 6",
-     66.0,
-     182.5
-    ],
-    [
-     "flight 8",
-     212.5,
-     272.0
-    ]
-   ],
-   "2": [
-    [
-     "flight 2",
-     66.0,
-     199.0
-    ],
-    [
-     "flight 3",
-     229.0,
-     353.7
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -1.1627879775355703,
-    1.8737793371901823
-   ],
-   [
-    0.6743293295518125,
-    0.036662030102798226
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5,
-   3.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "lpt",
-  "drones": 3,
-  "fault": 2,
-  "time_s": 464.4,
-  "hexagons": 243,
-  "visited": 212,
-  "coverage": 0.872,
-  "messages": 0,
-  "hold_s": 4.1,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 0.99,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by lpt",
-    "queues": [
-     [
-      0,
-      1,
-      5
-     ],
-     [
-      2,
-      7
-     ],
-     [
-      3,
-      4,
-      6
-     ]
-    ]
-   },
-   {
-    "t": 238.5,
-    "what": "drone 2 fault, returns to its pad",
-    "drone": 1,
-    "xy": [
-     1.157,
-     2.99
-    ],
-    "unfinished_hexagons": 31,
-    "unfinished_flights": [
-     "rest of flight 8"
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     66.0,
-     148.0
-    ],
-    [
-     "flight 2",
-     178.1,
-     302.5
-    ],
-    [
-     "flight 6",
-     332.5,
-     436.8
-    ]
-   ],
-   "1": [
-    [
-     "flight 3",
-     66.0,
-     191.3
-    ],
-    [
-     "flight 8",
-     221.3,
-     238.5
-    ]
-   ],
-   "2": [
-    [
-     "flight 4",
-     66.0,
-     192.4
-    ],
-    [
-     "flight 5",
-     222.4,
-     336.9
-    ],
-    [
-     "flight 7",
-     366.9,
-     464.3
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -1.1627879775355703,
-    1.8737793371901823
-   ],
-   [
-    0.6743293295518125,
-    0.036662030102798226
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5,
-   3.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "auction",
-  "drones": 3,
-  "fault": 2,
-  "time_s": 590.1,
-  "hexagons": 243,
-  "visited": 243,
-  "coverage": 1.0,
-  "messages": 54,
-  "hold_s": 9.1,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.13,
-  "events": [
-   {
-    "t": 66.0,
-    "what": "plan shared, flights shared out by auction",
-    "queues": [
-     [
-      5,
-      2
-     ],
-     [
-      0,
-      4,
-      3
-     ],
-     [
-      6,
-      7,
-      1
-     ]
-    ]
-   },
-   {
-    "t": 242.7,
-    "what": "drone 2 fault, returns to its pad",
-    "drone": 1,
-    "xy": [
-     6.382,
-     -4.488
-    ],
-    "unfinished_hexagons": 41,
-    "unfinished_flights": [
-     "rest of flight 5",
-     "flight 4"
-    ],
-    "reauction": {
-     "rest of flight 5": "drone 1",
-     "flight 4": "drone 1"
-    }
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 6",
-     66.0,
-     184.9
-    ],
-    [
-     "flight 3",
-     214.9,
-     334.0
-    ],
-    [
-     "rest of flight 5",
-     364.0,
-     439.8
-    ],
-    [
-     "flight 4",
-     469.8,
-     590.0
-    ]
-   ],
-   "1": [
-    [
-     "flight 1",
-     66.0,
-     136.2
-    ],
-    [
-     "flight 5",
-     166.2,
-     242.7
-    ]
-   ],
-   "2": [
-    [
-     "flight 7",
-     66.0,
-     174.9
-    ],
-    [
-     "flight 8",
-     204.9,
-     322.8
-    ],
-    [
-     "flight 2",
-     352.8,
-     484.9
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.3467609336778534,
-    2.5462109413162217
-   ],
-   [
-    -1.1627879775355703,
-    1.8737793371901823
-   ],
-   [
-    0.6743293295518125,
-    0.036662030102798226
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5,
-   3.5
-  ],
-  "field": "test_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "zones",
-  "drones": 2,
-  "fault": null,
-  "time_s": 1103.1,
-  "hexagons": 411,
-  "visited": 411,
-  "coverage": 1.0,
-  "messages": 0,
-  "hold_s": 13.2,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.03,
-  "events": [
-   {
-    "t": 83.4,
-    "what": "plan shared, flights shared out by zones",
-    "queues": [
-     [
-      5,
-      4,
-      0,
-      1,
-      3,
-      2,
-      13
-     ],
-     [
-      12,
-      11,
-      8,
-      7,
-      9,
-      10,
-      6
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 6",
-     83.4,
-     207.4
-    ],
-    [
-     "flight 5",
-     237.4,
-     332.3
-    ],
-    [
-     "flight 1",
-     362.3,
-     503.8
-    ],
-    [
-     "flight 2",
-     533.9,
-     662.7
-    ],
-    [
-     "flight 4",
-     692.8,
-     803.9
-    ],
-    [
-     "flight 3",
-     834.0,
-     946.6
-    ],
-    [
-     "flight 14",
-     976.6,
-     1029.3
-    ]
-   ],
-   "1": [
-    [
-     "flight 13",
-     83.4,
-     211.2
-    ],
-    [
-     "flight 12",
-     241.2,
-     368.1
-    ],
-    [
-     "flight 9",
-     398.1,
-     503.8
-    ],
-    [
-     "flight 8",
-     533.8,
-     654.7
-    ],
-    [
-     "flight 10",
-     684.7,
-     792.8
-    ],
-    [
-     "flight 11",
-     822.9,
-     946.5
-    ],
-    [
-     "flight 7",
-     976.5,
-     1103.0
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.6934387579163688,
-    2.2665086918707154
-   ],
-   [
-    -0.42788158564327405,
-    0.1451883483110732
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "real_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "lpt",
-  "drones": 2,
-  "fault": null,
-  "time_s": 1075.3,
-  "hexagons": 411,
-  "visited": 411,
-  "coverage": 1.0,
-  "messages": 0,
-  "hold_s": 0.0,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.0,
-  "events": [
-   {
-    "t": 83.4,
-    "what": "plan shared, flights shared out by lpt",
-    "queues": [
-     [
-      0,
-      2,
-      3,
-      6,
-      7,
-      8,
-      13
-     ],
-     [
-      1,
-      4,
-      5,
-      9,
-      10,
-      11,
-      12
-     ]
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 1",
-     83.4,
-     237.4
-    ],
-    [
-     "flight 3",
-     267.4,
-     378.5
-    ],
-    [
-     "flight 4",
-     408.5,
-     518.3
-    ],
-    [
-     "flight 7",
-     548.4,
-     673.6
-    ],
-    [
-     "flight 8",
-     703.6,
-     821.4
-    ],
-    [
-     "flight 9",
-     851.5,
-     955.0
-    ],
-    [
-     "flight 14",
-     985.1,
-     1037.8
-    ]
-   ],
-   "1": [
-    [
-     "flight 2",
-     83.4,
-     213.7
-    ],
-    [
-     "flight 5",
-     243.7,
-     333.7
-    ],
-    [
-     "flight 6",
-     363.7,
-     475.7
-    ],
-    [
-     "flight 10",
-     505.7,
-     613.7
-    ],
-    [
-     "flight 11",
-     643.8,
-     767.4
-    ],
-    [
-     "flight 12",
-     797.4,
-     926.1
-    ],
-    [
-     "flight 13",
-     956.2,
-     1075.2
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.6934387579163688,
-    2.2665086918707154
-   ],
-   [
-    -0.42788158564327405,
-    0.1451883483110732
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "real_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "auction",
-  "drones": 2,
-  "fault": null,
-  "time_s": 1087.6,
-  "hexagons": 411,
-  "visited": 411,
-  "coverage": 1.0,
-  "messages": 28,
-  "hold_s": 11.4,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.03,
-  "events": [
-   {
-    "t": 83.4,
-    "what": "plan shared, flights shared out by auction",
-    "queues": [
-     [
-      4,
-      9,
-      3,
-      12,
-      10,
-      11,
       0
      ],
      [
+      3,
+      5,
+      4
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 7",
+     62.1,
+     177.9
+    ],
+    [
+     "flight 3",
+     207.9,
+     330.8
+    ],
+    [
+     "flight 2",
+     360.8,
+     463.3
+    ],
+    [
+     "flight 1",
+     493.3,
+     607.0
+    ]
+   ],
+   "1": [
+    [
+     "flight 4",
+     62.1,
+     207.8
+    ],
+    [
+     "flight 6",
+     237.8,
+     359.9
+    ],
+    [
+     "flight 5",
+     389.9,
+     502.0
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.4889266843777862,
+    -0.34223525540233823
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "lpt",
+  "drones": 2,
+  "fault": null,
+  "time_s": 617.1,
+  "hexagons": 232,
+  "visited": 232,
+  "coverage": 1.0,
+  "messages": 0,
+  "hold_s": 9.7,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.01,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by lpt",
+    "queues": [
+     [
+      0,
+      1,
+      3,
+      6
+     ],
+     [
+      2,
+      4,
+      5
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 1",
+     62.1,
+     188.4
+    ],
+    [
+     "flight 2",
+     218.4,
+     320.9
+    ],
+    [
+     "flight 4",
+     350.9,
+     483.6
+    ],
+    [
+     "flight 7",
+     513.6,
+     617.1
+    ]
+   ],
+   "1": [
+    [
+     "flight 3",
+     62.1,
+     199.7
+    ],
+    [
+     "flight 5",
+     229.7,
+     341.8
+    ],
+    [
+     "flight 6",
+     371.8,
+     493.9
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.4889266843777862,
+    -0.34223525540233823
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "auction",
+  "drones": 2,
+  "fault": null,
+  "time_s": 628.8,
+  "hexagons": 232,
+  "visited": 232,
+  "coverage": 1.0,
+  "messages": 14,
+  "hold_s": 0.2,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.51,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by auction",
+    "queues": [
+     [
+      1,
+      0,
+      2
+     ],
+     [
+      6,
+      4,
+      5,
+      3
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 2",
+     62.1,
+     178.3
+    ],
+    [
+     "flight 1",
+     208.3,
+     320.8
+    ],
+    [
+     "flight 3",
+     350.8,
+     473.8
+    ]
+   ],
+   "1": [
+    [
+     "flight 7",
+     62.1,
+     166.8
+    ],
+    [
+     "flight 5",
+     196.8,
+     308.9
+    ],
+    [
+     "flight 6",
+     338.9,
+     461.0
+    ],
+    [
+     "flight 4",
+     491.0,
+     628.8
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.4889266843777862,
+    -0.34223525540233823
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "zones",
+  "drones": 2,
+  "fault": 2,
+  "time_s": 607.1,
+  "hexagons": 232,
+  "visited": 182,
+  "coverage": 0.784,
+  "messages": 0,
+  "hold_s": 7.2,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.31,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by zones",
+    "queues": [
+     [
+      6,
+      2,
+      1,
+      0
+     ],
+     [
+      3,
+      5,
+      4
+     ]
+    ]
+   },
+   {
+    "t": 288.2,
+    "what": "drone 2 fault, returns to its pad",
+    "drone": 1,
+    "xy": [
+     -4.303,
+     0.697
+    ],
+    "unfinished_hexagons": 50,
+    "unfinished_flights": [
+     "rest of flight 6",
+     "flight 5"
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 7",
+     62.1,
+     177.9
+    ],
+    [
+     "flight 3",
+     207.9,
+     330.8
+    ],
+    [
+     "flight 2",
+     360.8,
+     463.3
+    ],
+    [
+     "flight 1",
+     493.3,
+     607.0
+    ]
+   ],
+   "1": [
+    [
+     "flight 4",
+     62.1,
+     207.8
+    ],
+    [
+     "flight 6",
+     237.8,
+     288.2
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.4889266843777862,
+    -0.34223525540233823
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "lpt",
+  "drones": 2,
+  "fault": 2,
+  "time_s": 617.1,
+  "hexagons": 232,
+  "visited": 185,
+  "coverage": 0.797,
+  "messages": 0,
+  "hold_s": 9.7,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.17,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by lpt",
+    "queues": [
+     [
+      0,
+      1,
+      3,
+      6
+     ],
+     [
+      2,
+      4,
+      5
+     ]
+    ]
+   },
+   {
+    "t": 292.2,
+    "what": "drone 2 fault, returns to its pad",
+    "drone": 1,
+    "xy": [
+     -5.299,
+     2.219
+    ],
+    "unfinished_hexagons": 47,
+    "unfinished_flights": [
+     "rest of flight 5",
+     "flight 6"
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 1",
+     62.1,
+     188.4
+    ],
+    [
+     "flight 2",
+     218.4,
+     320.9
+    ],
+    [
+     "flight 4",
+     350.9,
+     483.6
+    ],
+    [
+     "flight 7",
+     513.6,
+     617.1
+    ]
+   ],
+   "1": [
+    [
+     "flight 3",
+     62.1,
+     199.7
+    ],
+    [
+     "flight 5",
+     229.7,
+     292.2
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.4889266843777862,
+    -0.34223525540233823
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "auction",
+  "drones": 2,
+  "fault": 2,
+  "time_s": 791.3,
+  "hexagons": 232,
+  "visited": 232,
+  "coverage": 1.0,
+  "messages": 15,
+  "hold_s": 0.0,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.51,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by auction",
+    "queues": [
+     [
+      1,
+      0,
+      2
+     ],
+     [
+      6,
+      4,
+      5,
+      3
+     ]
+    ]
+   },
+   {
+    "t": 302.1,
+    "what": "drone 2 fault, returns to its pad",
+    "drone": 1,
+    "xy": [
+     -0.217,
+     1.352
+    ],
+    "unfinished_hexagons": 76,
+    "unfinished_flights": [
+     "flight 6",
+     "flight 4"
+    ],
+    "reauction": {
+     "flight 6": "drone 1",
+     "flight 4": "drone 1"
+    }
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 2",
+     62.1,
+     178.3
+    ],
+    [
+     "flight 1",
+     208.3,
+     320.8
+    ],
+    [
+     "flight 3",
+     350.8,
+     473.7
+    ],
+    [
+     "flight 6",
+     503.7,
+     626.5
+    ],
+    [
+     "flight 4",
+     656.6,
+     791.3
+    ]
+   ],
+   "1": [
+    [
+     "flight 7",
+     62.1,
+     166.8
+    ],
+    [
+     "flight 5",
+     196.8,
+     302.1
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.4889266843777862,
+    -0.34223525540233823
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "zones",
+  "drones": 3,
+  "fault": null,
+  "time_s": 463.3,
+  "hexagons": 232,
+  "visited": 232,
+  "coverage": 1.0,
+  "messages": 0,
+  "hold_s": 10.2,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.01,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by zones",
+    "queues": [
+     [
+      6,
+      2,
+      1
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      5,
+      4
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 7",
+     62.1,
+     177.9
+    ],
+    [
+     "flight 3",
+     207.9,
+     330.8
+    ],
+    [
+     "flight 2",
+     360.8,
+     463.3
+    ]
+   ],
+   "1": [
+    [
+     "flight 1",
+     62.1,
+     190.8
+    ],
+    [
+     "flight 4",
+     220.8,
+     355.2
+    ]
+   ],
+   "2": [
+    [
+     "flight 6",
+     62.1,
+     187.4
+    ],
+    [
+     "flight 5",
+     217.4,
+     331.5
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.8771552520315671,
+    1.1066534840312645
+   ],
+   [
+    0.9599620550558157,
+    -0.7304638230561196
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5,
+   3.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "lpt",
+  "drones": 3,
+  "fault": null,
+  "time_s": 474.0,
+  "hexagons": 232,
+  "visited": 232,
+  "coverage": 1.0,
+  "messages": 0,
+  "hold_s": 21.0,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.0,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by lpt",
+    "queues": [
+     [
+      1,
+      3
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     [
+      0,
+      5
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 2",
+     62.1,
+     178.3
+    ],
+    [
+     "flight 4",
+     208.3,
+     341.0
+    ]
+   ],
+   "1": [
+    [
+     "flight 3",
+     62.1,
+     196.7
+    ],
+    [
+     "flight 5",
+     226.7,
+     340.2
+    ],
+    [
+     "flight 7",
+     370.2,
+     473.9
+    ]
+   ],
+   "2": [
+    [
+     "flight 1",
+     62.1,
+     189.5
+    ],
+    [
+     "flight 6",
+     219.5,
+     343.9
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.8771552520315671,
+    1.1066534840312645
+   ],
+   [
+    0.9599620550558157,
+    -0.7304638230561196
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5,
+   3.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "auction",
+  "drones": 3,
+  "fault": null,
+  "time_s": 477.1,
+  "hexagons": 232,
+  "visited": 232,
+  "coverage": 1.0,
+  "messages": 42,
+  "hold_s": 8.1,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.14,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by auction",
+    "queues": [
+     [
+      4,
+      2
+     ],
+     [
+      6,
+      0,
+      3
+     ],
+     [
+      1,
+      5
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 5",
+     62.1,
+     184.6
+    ],
+    [
+     "flight 3",
+     214.6,
+     337.5
+    ]
+   ],
+   "1": [
+    [
+     "flight 7",
+     62.1,
+     166.8
+    ],
+    [
+     "flight 1",
+     196.8,
+     312.7
+    ],
+    [
+     "flight 4",
+     342.7,
+     477.1
+    ]
+   ],
+   "2": [
+    [
+     "flight 2",
+     62.1,
+     181.5
+    ],
+    [
+     "flight 6",
+     211.5,
+     335.9
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.8771552520315671,
+    1.1066534840312645
+   ],
+   [
+    0.9599620550558157,
+    -0.7304638230561196
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5,
+   3.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "zones",
+  "drones": 3,
+  "fault": 2,
+  "time_s": 463.3,
+  "hexagons": 232,
+  "visited": 193,
+  "coverage": 0.832,
+  "messages": 0,
+  "hold_s": 10.2,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.04,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by zones",
+    "queues": [
+     [
+      6,
+      2,
+      1
+     ],
+     [
+      0,
+      3
+     ],
+     [
+      5,
+      4
+     ]
+    ]
+   },
+   {
+    "t": 230.7,
+    "what": "drone 2 fault, returns to its pad",
+    "drone": 1,
+    "xy": [
+     0.571,
+     2.685
+    ],
+    "unfinished_hexagons": 39,
+    "unfinished_flights": [
+     "rest of flight 4"
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 7",
+     62.1,
+     177.9
+    ],
+    [
+     "flight 3",
+     207.9,
+     330.8
+    ],
+    [
+     "flight 2",
+     360.8,
+     463.3
+    ]
+   ],
+   "1": [
+    [
+     "flight 1",
+     62.1,
+     190.8
+    ],
+    [
+     "flight 4",
+     220.8,
+     230.7
+    ]
+   ],
+   "2": [
+    [
+     "flight 6",
+     62.1,
+     187.4
+    ],
+    [
+     "flight 5",
+     217.4,
+     331.5
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.8771552520315671,
+    1.1066534840312645
+   ],
+   [
+    0.9599620550558157,
+    -0.7304638230561196
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5,
+   3.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "lpt",
+  "drones": 3,
+  "fault": 2,
+  "time_s": 344.0,
+  "hexagons": 232,
+  "visited": 171,
+  "coverage": 0.737,
+  "messages": 0,
+  "hold_s": 17.9,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.0,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by lpt",
+    "queues": [
+     [
+      1,
+      3
+     ],
+     [
+      2,
+      4,
+      6
+     ],
+     [
+      0,
+      5
+     ]
+    ]
+   },
+   {
+    "t": 234.9,
+    "what": "drone 2 fault, returns to its pad",
+    "drone": 1,
+    "xy": [
+     -1.37,
+     1.979
+    ],
+    "unfinished_hexagons": 61,
+    "unfinished_flights": [
+     "rest of flight 5",
+     "flight 7"
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 2",
+     62.1,
+     178.3
+    ],
+    [
+     "flight 4",
+     208.3,
+     341.0
+    ]
+   ],
+   "1": [
+    [
+     "flight 3",
+     62.1,
+     196.7
+    ],
+    [
+     "flight 5",
+     226.7,
+     234.9
+    ]
+   ],
+   "2": [
+    [
+     "flight 1",
+     62.1,
+     189.5
+    ],
+    [
+     "flight 6",
+     219.5,
+     343.9
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.8771552520315671,
+    1.1066534840312645
+   ],
+   [
+    0.9599620550558157,
+    -0.7304638230561196
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5,
+   3.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "auction",
+  "drones": 3,
+  "fault": 2,
+  "time_s": 504.9,
+  "hexagons": 232,
+  "visited": 232,
+  "coverage": 1.0,
+  "messages": 48,
+  "hold_s": 8.1,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.14,
+  "events": [
+   {
+    "t": 62.1,
+    "what": "plan shared, flights shared out by auction",
+    "queues": [
+     [
+      4,
+      2
+     ],
+     [
+      6,
+      0,
+      3
+     ],
+     [
+      1,
+      5
+     ]
+    ]
+   },
+   {
+    "t": 241.5,
+    "what": "drone 2 fault, returns to its pad",
+    "drone": 1,
+    "xy": [
+     5.114,
+     5.865
+    ],
+    "unfinished_hexagons": 59,
+    "unfinished_flights": [
+     "rest of flight 1",
+     "flight 4"
+    ],
+    "reauction": {
+     "rest of flight 1": "drone 1",
+     "flight 4": "drone 3"
+    }
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 5",
+     62.1,
+     184.6
+    ],
+    [
+     "flight 3",
+     214.6,
+     337.5
+    ],
+    [
+     "rest of flight 1",
+     367.5,
+     458.6
+    ]
+   ],
+   "1": [
+    [
+     "flight 7",
+     62.1,
+     166.8
+    ],
+    [
+     "flight 1",
+     196.8,
+     241.5
+    ]
+   ],
+   "2": [
+    [
+     "flight 2",
+     62.1,
+     181.5
+    ],
+    [
+     "flight 6",
+     211.5,
+     335.9
+    ],
+    [
+     "flight 4",
+     365.9,
+     504.9
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.6323936591818566,
+    1.7790850881573042
+   ],
+   [
+    -0.8771552520315671,
+    1.1066534840312645
+   ],
+   [
+    0.9599620550558157,
+    -0.7304638230561196
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5,
+   3.5
+  ],
+  "rotation": 37.614751187061024,
+  "field": "test_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "zones",
+  "drones": 2,
+  "fault": null,
+  "time_s": 1079.2,
+  "hexagons": 394,
+  "visited": 394,
+  "coverage": 1.0,
+  "messages": 0,
+  "hold_s": 23.4,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.08,
+  "events": [
+   {
+    "t": 83.0,
+    "what": "plan shared, flights shared out by zones",
+    "queues": [
+     [
+      6,
+      13,
+      1,
+      3,
+      5,
+      4,
+      2
+     ],
+     [
+      0,
+      8,
+      7,
+      9,
+      10,
+      12,
+      11
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 7",
+     83.0,
+     195.0
+    ],
+    [
+     "flight 14",
+     225.0,
+     294.7
+    ],
+    [
+     "flight 2",
+     324.7,
+     460.8
+    ],
+    [
+     "flight 4",
+     490.8,
+     602.8
+    ],
+    [
+     "flight 6",
+     632.8,
+     772.3
+    ],
+    [
+     "flight 5",
+     802.4,
+     936.1
+    ],
+    [
+     "flight 3",
+     966.1,
+     1079.2
+    ]
+   ],
+   "1": [
+    [
+     "flight 1",
+     83.0,
+     151.8
+    ],
+    [
+     "flight 9",
+     181.8,
+     293.5
+    ],
+    [
+     "flight 8",
+     323.5,
+     432.6
+    ],
+    [
+     "flight 10",
+     462.6,
+     573.7
+    ],
+    [
+     "flight 11",
+     603.7,
+     717.6
+    ],
+    [
+     "flight 13",
+     747.6,
+     868.6
+    ],
+    [
+     "flight 12",
+     898.7,
+     976.4
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.4730038900861975,
+    3.198065460680022
+   ],
+   [
+    -0.6483164534734454,
+    1.0767451171203797
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 0.0,
+  "field": "real_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "lpt",
+  "drones": 2,
+  "fault": null,
+  "time_s": 1028.7,
+  "hexagons": 394,
+  "visited": 394,
+  "coverage": 1.0,
+  "messages": 0,
+  "hold_s": 10.1,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.05,
+  "events": [
+   {
+    "t": 83.0,
+    "what": "plan shared, flights shared out by lpt",
+    "queues": [
+     [
+      3,
+      5,
+      7,
+      10,
+      11,
+      12,
+      13
+     ],
+     [
+      0,
+      1,
+      2,
+      4,
+      6,
+      8,
+      9
+     ]
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 4",
+     83.0,
+     207.1
+    ],
+    [
+     "flight 6",
+     237.1,
+     374.6
+    ],
+    [
+     "flight 8",
+     404.6,
+     509.8
+    ],
+    [
+     "flight 11",
+     539.9,
+     654.9
+    ],
+    [
+     "flight 12",
+     685.0,
+     764.1
+    ],
+    [
+     "flight 13",
+     794.1,
+     916.3
+    ],
+    [
+     "flight 14",
+     946.4,
+     1017.1
+    ]
+   ],
+   "1": [
+    [
+     "flight 1",
+     83.0,
+     151.8
+    ],
+    [
+     "flight 2",
+     181.8,
+     320.4
+    ],
+    [
+     "flight 3",
+     350.4,
+     461.9
+    ],
+    [
+     "flight 5",
+     491.9,
+     628.2
+    ],
+    [
+     "flight 7",
+     658.3,
+     757.7
+    ],
+    [
+     "flight 9",
+     787.7,
+     886.9
+    ],
+    [
+     "flight 10",
+     917.0,
+     1028.6
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.4730038900861975,
+    3.198065460680022
+   ],
+   [
+    -0.6483164534734454,
+    1.0767451171203797
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 0.0,
+  "field": "real_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "auction",
+  "drones": 2,
+  "fault": null,
+  "time_s": 1044.3,
+  "hexagons": 394,
+  "visited": 394,
+  "coverage": 1.0,
+  "messages": 28,
+  "hold_s": 9.8,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.0,
+  "events": [
+   {
+    "t": 83.0,
+    "what": "plan shared, flights shared out by auction",
+    "queues": [
+     [
       13,
       8,
-      5,
-      2,
       7,
+      3,
+      10,
+      4,
+      5
+     ],
+     [
+      0,
+      11,
       6,
+      9,
+      2,
+      12,
       1
      ]
     ]
@@ -1597,93 +1534,94 @@
   "flown": {
    "0": [
     [
-     "flight 5",
-     83.4,
-     187.0
+     "flight 14",
+     83.0,
+     166.2
     ],
     [
-     "flight 10",
-     217.0,
-     322.7
+     "flight 9",
+     196.2,
+     289.3
+    ],
+    [
+     "flight 8",
+     319.3,
+     424.5
     ],
     [
      "flight 4",
-     352.7,
-     462.5
-    ],
-    [
-     "flight 13",
-     492.5,
-     606.3
+     454.5,
+     565.8
     ],
     [
      "flight 11",
-     636.4,
-     758.7
+     595.9,
+     710.9
     ],
     [
-     "flight 12",
-     788.8,
-     914.9
+     "flight 5",
+     741.0,
+     874.7
     ],
     [
-     "flight 1",
-     944.9,
-     1087.5
+     "flight 6",
+     904.7,
+     1044.2
     ]
    ],
    "1": [
     [
-     "flight 14",
-     83.4,
-     150.9
+     "flight 1",
+     83.0,
+     151.8
     ],
     [
-     "flight 9",
-     180.9,
-     288.2
-    ],
-    [
-     "flight 6",
-     318.2,
-     430.2
-    ],
-    [
-     "flight 3",
-     460.2,
-     574.7
-    ],
-    [
-     "flight 8",
-     604.7,
-     725.6
+     "flight 12",
+     181.8,
+     258.6
     ],
     [
      "flight 7",
-     755.6,
-     882.1
+     288.6,
+     386.5
+    ],
+    [
+     "flight 10",
+     416.5,
+     526.8
+    ],
+    [
+     "flight 3",
+     556.9,
+     669.8
+    ],
+    [
+     "flight 13",
+     699.8,
+     820.8
     ],
     [
      "flight 2",
-     912.2,
-     1043.6
+     850.9,
+     991.5
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.42788158564327405,
-    0.1451883483110732
+    -0.6483164534734454,
+    1.0767451171203797
    ]
   ],
   "alts": [
    1.5,
    2.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -1691,260 +1629,267 @@
   "method": "zones",
   "drones": 2,
   "fault": 2,
-  "time_s": 1029.4,
-  "hexagons": 411,
-  "visited": 293,
-  "coverage": 0.713,
+  "time_s": 1079.2,
+  "hexagons": 394,
+  "visited": 292,
+  "coverage": 0.741,
   "messages": 0,
-  "hold_s": 13.2,
+  "hold_s": 23.4,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.03,
+  "min_separation_m": 1.08,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by zones",
     "queues": [
      [
-      5,
-      4,
-      0,
-      1,
-      3,
-      2,
-      13
-     ],
-     [
-      12,
-      11,
-      8,
-      7,
-      9,
-      10,
-      6
-     ]
-    ]
-   },
-   {
-    "t": 500.6,
-    "what": "drone 2 fault, returns to its pad",
-    "drone": 1,
-    "xy": [
-     -0.409,
-     0.136
-    ],
-    "unfinished_hexagons": 118,
-    "unfinished_flights": [
-     "flight 8",
-     "flight 10",
-     "flight 11",
-     "flight 7"
-    ]
-   }
-  ],
-  "flown": {
-   "0": [
-    [
-     "flight 6",
-     83.4,
-     207.4
-    ],
-    [
-     "flight 5",
-     237.4,
-     332.3
-    ],
-    [
-     "flight 1",
-     362.3,
-     503.8
-    ],
-    [
-     "flight 2",
-     533.9,
-     662.7
-    ],
-    [
-     "flight 4",
-     692.8,
-     803.9
-    ],
-    [
-     "flight 3",
-     834.0,
-     946.6
-    ],
-    [
-     "flight 14",
-     976.6,
-     1029.3
-    ]
-   ],
-   "1": [
-    [
-     "flight 13",
-     83.4,
-     211.2
-    ],
-    [
-     "flight 12",
-     241.2,
-     368.1
-    ],
-    [
-     "flight 9",
-     398.1,
-     500.6
-    ]
-   ]
-  },
-  "pads": [
-   [
-    1.6934387579163688,
-    2.2665086918707154
-   ],
-   [
-    -0.42788158564327405,
-    0.1451883483110732
-   ]
-  ],
-  "alts": [
-   1.5,
-   2.5
-  ],
-  "field": "real_field",
-  "plan_source": "simulate"
- },
- {
-  "method": "lpt",
-  "drones": 2,
-  "fault": 2,
-  "time_s": 1037.8,
-  "hexagons": 411,
-  "visited": 292,
-  "coverage": 0.71,
-  "messages": 0,
-  "hold_s": 0.7,
-  "collisions": 0,
-  "too_close_s": 0.0,
-  "min_separation_m": 1.44,
-  "events": [
-   {
-    "t": 83.4,
-    "what": "plan shared, flights shared out by lpt",
-    "queues": [
-     [
-      0,
-      2,
-      3,
       6,
-      7,
-      8,
-      13
+      13,
+      1,
+      3,
+      5,
+      4,
+      2
      ],
      [
-      1,
-      4,
-      5,
+      0,
+      8,
+      7,
       9,
       10,
-      11,
-      12
+      12,
+      11
      ]
     ]
    },
    {
-    "t": 505.7,
+    "t": 489.3,
     "what": "drone 2 fault, returns to its pad",
     "drone": 1,
     "xy": [
-     -0.435,
-     0.14
+     0.231,
+     8.964
     ],
-    "unfinished_hexagons": 119,
+    "unfinished_hexagons": 102,
     "unfinished_flights": [
      "rest of flight 10",
      "flight 11",
-     "flight 12",
-     "flight 13"
+     "flight 13",
+     "flight 12"
     ]
    }
   ],
   "flown": {
    "0": [
     [
-     "flight 1",
-     83.4,
-     237.4
-    ],
-    [
-     "flight 3",
-     267.4,
-     378.5
-    ],
-    [
-     "flight 4",
-     408.5,
-     518.3
-    ],
-    [
      "flight 7",
-     548.3,
-     673.5
-    ],
-    [
-     "flight 8",
-     703.6,
-     821.4
-    ],
-    [
-     "flight 9",
-     851.4,
-     955.0
+     83.0,
+     195.0
     ],
     [
      "flight 14",
-     985.0,
-     1037.7
+     225.0,
+     294.7
+    ],
+    [
+     "flight 2",
+     324.7,
+     460.8
+    ],
+    [
+     "flight 4",
+     490.8,
+     602.8
+    ],
+    [
+     "flight 6",
+     632.8,
+     772.3
+    ],
+    [
+     "flight 5",
+     802.4,
+     936.1
+    ],
+    [
+     "flight 3",
+     966.1,
+     1079.2
     ]
    ],
    "1": [
     [
-     "flight 2",
-     83.4,
-     213.7
+     "flight 1",
+     83.0,
+     151.8
     ],
     [
-     "flight 5",
-     243.7,
-     333.7
+     "flight 9",
+     181.8,
+     293.5
     ],
     [
-     "flight 6",
-     363.7,
-     475.7
+     "flight 8",
+     323.5,
+     432.6
     ],
     [
      "flight 10",
-     505.7,
-     505.7
+     462.6,
+     489.3
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.42788158564327405,
-    0.1451883483110732
+    -0.6483164534734454,
+    1.0767451171203797
    ]
   ],
   "alts": [
    1.5,
    2.5
   ],
+  "rotation": 0.0,
+  "field": "real_field",
+  "plan_source": "simulate"
+ },
+ {
+  "method": "lpt",
+  "drones": 2,
+  "fault": 2,
+  "time_s": 1016.9,
+  "hexagons": 394,
+  "visited": 279,
+  "coverage": 0.708,
+  "messages": 0,
+  "hold_s": 9.8,
+  "collisions": 0,
+  "too_close_s": 0.0,
+  "min_separation_m": 1.05,
+  "events": [
+   {
+    "t": 83.0,
+    "what": "plan shared, flights shared out by lpt",
+    "queues": [
+     [
+      3,
+      5,
+      7,
+      10,
+      11,
+      12,
+      13
+     ],
+     [
+      0,
+      1,
+      2,
+      4,
+      6,
+      8,
+      9
+     ]
+    ]
+   },
+   {
+    "t": 491.9,
+    "what": "drone 2 fault, returns to its pad",
+    "drone": 1,
+    "xy": [
+     -0.664,
+     1.087
+    ],
+    "unfinished_hexagons": 115,
+    "unfinished_flights": [
+     "rest of flight 5",
+     "flight 7",
+     "flight 9",
+     "flight 10"
+    ]
+   }
+  ],
+  "flown": {
+   "0": [
+    [
+     "flight 4",
+     83.0,
+     207.1
+    ],
+    [
+     "flight 6",
+     237.1,
+     374.6
+    ],
+    [
+     "flight 8",
+     404.6,
+     509.8
+    ],
+    [
+     "flight 11",
+     539.9,
+     654.9
+    ],
+    [
+     "flight 12",
+     685.0,
+     763.9
+    ],
+    [
+     "flight 13",
+     793.9,
+     916.1
+    ],
+    [
+     "flight 14",
+     946.2,
+     1016.9
+    ]
+   ],
+   "1": [
+    [
+     "flight 1",
+     83.0,
+     151.8
+    ],
+    [
+     "flight 2",
+     181.8,
+     320.4
+    ],
+    [
+     "flight 3",
+     350.4,
+     461.9
+    ],
+    [
+     "flight 5",
+     491.9,
+     491.9
+    ]
+   ]
+  },
+  "pads": [
+   [
+    1.4730038900861975,
+    3.198065460680022
+   ],
+   [
+    -0.6483164534734454,
+    1.0767451171203797
+   ]
+  ],
+  "alts": [
+   1.5,
+   2.5
+  ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -1952,59 +1897,59 @@
   "method": "auction",
   "drones": 2,
   "fault": 2,
-  "time_s": 1678.8,
-  "hexagons": 411,
-  "visited": 411,
+  "time_s": 1622.4,
+  "hexagons": 394,
+  "visited": 394,
   "coverage": 1.0,
   "messages": 29,
-  "hold_s": 11.4,
+  "hold_s": 9.8,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.03,
+  "min_separation_m": 1.08,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by auction",
     "queues": [
      [
-      4,
-      9,
-      3,
-      12,
-      10,
-      11,
-      0
-     ],
-     [
       13,
       8,
-      5,
-      2,
       7,
+      3,
+      10,
+      4,
+      5
+     ],
+     [
+      0,
+      11,
       6,
+      9,
+      2,
+      12,
       1
      ]
     ]
    },
    {
-    "t": 492.8,
+    "t": 475.2,
     "what": "drone 2 fault, returns to its pad",
     "drone": 1,
     "xy": [
-     -1.614,
-     -6.154
+     -4.521,
+     7.948
     ],
-    "unfinished_hexagons": 123,
+    "unfinished_hexagons": 114,
     "unfinished_flights": [
-     "rest of flight 3",
-     "flight 8",
-     "flight 7",
+     "rest of flight 10",
+     "flight 3",
+     "flight 13",
      "flight 2"
     ],
     "reauction": {
-     "rest of flight 3": "drone 1",
-     "flight 8": "drone 1",
-     "flight 7": "drone 1",
+     "rest of flight 10": "drone 1",
+     "flight 3": "drone 1",
+     "flight 13": "drone 1",
      "flight 2": "drone 1"
     }
    }
@@ -2012,98 +1957,99 @@
   "flown": {
    "0": [
     [
-     "flight 5",
-     83.4,
-     187.0
+     "flight 14",
+     83.0,
+     166.2
     ],
     [
-     "flight 10",
-     217.0,
-     322.7
-    ],
-    [
-     "flight 4",
-     352.7,
-     462.5
-    ],
-    [
-     "flight 13",
-     492.5,
-     606.3
-    ],
-    [
-     "flight 11",
-     636.4,
-     758.7
-    ],
-    [
-     "flight 12",
-     788.8,
-     914.9
-    ],
-    [
-     "flight 1",
-     944.9,
-     1087.5
-    ],
-    [
-     "rest of flight 3",
-     1117.6,
-     1216.6
+     "flight 9",
+     196.2,
+     289.3
     ],
     [
      "flight 8",
-     1246.7,
-     1364.5
+     319.3,
+     424.5
     ],
     [
-     "flight 7",
-     1394.5,
-     1519.8
+     "flight 4",
+     454.5,
+     565.8
+    ],
+    [
+     "flight 11",
+     595.9,
+     710.9
+    ],
+    [
+     "flight 5",
+     741.0,
+     874.7
+    ],
+    [
+     "flight 6",
+     904.7,
+     1044.2
+    ],
+    [
+     "rest of flight 10",
+     1074.3,
+     1158.8
+    ],
+    [
+     "flight 3",
+     1188.9,
+     1301.9
+    ],
+    [
+     "flight 13",
+     1332.0,
+     1454.2
     ],
     [
      "flight 2",
-     1549.8,
-     1678.7
+     1484.2,
+     1622.3
     ]
    ],
    "1": [
     [
-     "flight 14",
-     83.4,
-     150.9
+     "flight 1",
+     83.0,
+     151.8
     ],
     [
-     "flight 9",
-     180.9,
-     288.2
+     "flight 12",
+     181.8,
+     258.6
     ],
     [
-     "flight 6",
-     318.2,
-     430.2
+     "flight 7",
+     288.6,
+     386.5
     ],
     [
-     "flight 3",
-     460.2,
-     492.8
+     "flight 10",
+     416.5,
+     475.2
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.42788158564327405,
-    0.1451883483110732
+    -0.6483164534734454,
+    1.0767451171203797
    ]
   ],
   "alts": [
    1.5,
    2.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -2111,39 +2057,39 @@
   "method": "zones",
   "drones": 3,
   "fault": null,
-  "time_s": 799.5,
-  "hexagons": 411,
-  "visited": 411,
+  "time_s": 774.1,
+  "hexagons": 394,
+  "visited": 394,
   "coverage": 1.0,
   "messages": 0,
-  "hold_s": 1.2,
+  "hold_s": 9.8,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.03,
+  "min_separation_m": 1.02,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by zones",
     "queues": [
      [
-      5,
-      4,
-      0,
-      1,
-      3
-     ],
-     [
-      2,
+      6,
       13,
-      12,
-      11,
-      8
+      1,
+      3,
+      5
      ],
      [
-      7,
+      4,
+      2,
+      0,
+      8,
+      7
+     ],
+     [
       9,
       10,
-      6
+      12,
+      11
      ]
     ]
    }
@@ -2151,93 +2097,93 @@
   "flown": {
    "0": [
     [
-     "flight 6",
-     83.4,
-     207.4
+     "flight 7",
+     83.0,
+     195.0
     ],
     [
-     "flight 5",
-     237.4,
-     327.5
-    ],
-    [
-     "flight 1",
-     357.5,
-     498.1
+     "flight 14",
+     225.0,
+     294.7
     ],
     [
      "flight 2",
-     528.1,
-     658.3
+     324.7,
+     460.8
     ],
     [
      "flight 4",
-     688.3,
-     799.5
+     490.8,
+     604.5
+    ],
+    [
+     "flight 6",
+     634.6,
+     774.1
     ]
    ],
    "1": [
     [
+     "flight 5",
+     83.0,
+     217.1
+    ],
+    [
      "flight 3",
-     83.4,
-     198.2
+     247.1,
+     360.2
     ],
     [
-     "flight 14",
-     228.2,
-     285.1
-    ],
-    [
-     "flight 13",
-     315.1,
-     432.3
-    ],
-    [
-     "flight 12",
-     462.3,
-     587.9
+     "flight 1",
+     390.2,
+     448.9
     ],
     [
      "flight 9",
-     617.9,
-     723.8
+     478.9,
+     577.6
+    ],
+    [
+     "flight 8",
+     607.6,
+     718.4
     ]
    ],
    "2": [
     [
-     "flight 8",
-     83.4,
-     204.7
-    ],
-    [
      "flight 10",
-     234.7,
-     344.9
+     83.0,
+     202.2
     ],
     [
      "flight 11",
-     374.9,
-     500.2
+     232.2,
+     346.3
     ],
     [
-     "flight 7",
-     530.3,
-     660.0
+     "flight 13",
+     376.3,
+     497.1
+    ],
+    [
+     "flight 12",
+     527.1,
+     606.4
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.8161101532970549,
-    1.594077087744676
+    -1.0365450211272262,
+    2.5256338565539824
    ],
    [
-    1.0210071537903278,
-    -0.24304021934270814
+    0.8005722859601565,
+    0.6885165494665983
    ]
   ],
   "alts": [
@@ -2245,6 +2191,7 @@
    2.5,
    3.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -2252,39 +2199,39 @@
   "method": "lpt",
   "drones": 3,
   "fault": null,
-  "time_s": 772.7,
-  "hexagons": 411,
-  "visited": 411,
+  "time_s": 735.9,
+  "hexagons": 394,
+  "visited": 394,
   "coverage": 1.0,
   "messages": 0,
-  "hold_s": 4.8,
+  "hold_s": 11.2,
   "collisions": 0,
   "too_close_s": 0.0,
   "min_separation_m": 1.0,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by lpt",
     "queues": [
      [
-      0,
-      5,
-      7,
-      8
-     ],
-     [
-      1,
-      4,
-      9,
-      10,
-      12
-     ],
-     [
       2,
       3,
-      6,
+      5,
       11,
       13
+     ],
+     [
+      0,
+      1,
+      8,
+      9,
+      10
+     ],
+     [
+      4,
+      6,
+      7,
+      12
      ]
     ]
    }
@@ -2292,93 +2239,93 @@
   "flown": {
    "0": [
     [
-     "flight 1",
-     83.4,
-     237.4
+     "flight 3",
+     83.0,
+     208.0
+    ],
+    [
+     "flight 4",
+     238.0,
+     348.7
     ],
     [
      "flight 6",
-     267.4,
-     377.9
+     378.7,
+     516.3
     ],
     [
-     "flight 8",
-     407.9,
-     524.2
+     "flight 12",
+     546.3,
+     625.2
     ],
     [
-     "flight 9",
-     554.3,
-     657.8
+     "flight 14",
+     655.2,
+     725.9
     ]
    ],
    "1": [
     [
-     "flight 2",
-     83.4,
-     214.3
+     "flight 1",
+     83.0,
+     152.4
     ],
     [
-     "flight 5",
-     244.3,
-     335.9
+     "flight 2",
+     182.4,
+     321.6
+    ],
+    [
+     "flight 9",
+     351.6,
+     449.5
     ],
     [
      "flight 10",
-     365.9,
-     471.5
+     479.5,
+     591.2
     ],
     [
      "flight 11",
-     501.5,
-     623.6
-    ],
-    [
-     "flight 13",
-     653.6,
-     772.6
+     621.2,
+     735.9
     ]
    ],
    "2": [
     [
-     "flight 3",
-     83.4,
-     198.9
-    ],
-    [
-     "flight 4",
-     228.9,
-     347.2
+     "flight 5",
+     83.0,
+     218.5
     ],
     [
      "flight 7",
-     377.2,
-     505.1
+     248.5,
+     348.9
     ],
     [
-     "flight 12",
-     535.2,
-     666.6
+     "flight 8",
+     378.9,
+     487.8
     ],
     [
-     "flight 14",
-     696.7,
-     755.8
+     "flight 13",
+     517.8,
+     640.2
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.8161101532970549,
-    1.594077087744676
+    -1.0365450211272262,
+    2.5256338565539824
    ],
    [
-    1.0210071537903278,
-    -0.24304021934270814
+    0.8005722859601565,
+    0.6885165494665983
    ]
   ],
   "alts": [
@@ -2386,6 +2333,7 @@
    2.5,
    3.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -2393,39 +2341,39 @@
   "method": "auction",
   "drones": 3,
   "fault": null,
-  "time_s": 801.0,
-  "hexagons": 411,
-  "visited": 411,
+  "time_s": 752.8,
+  "hexagons": 394,
+  "visited": 394,
   "coverage": 1.0,
   "messages": 84,
   "hold_s": 10.1,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.0,
+  "min_separation_m": 1.07,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by auction",
     "queues": [
      [
-      8,
-      5,
+      11,
       7,
-      11
+      3,
+      4
+     ],
+     [
+      0,
+      8,
+      9,
+      10,
+      5
      ],
      [
       13,
-      9,
-      2,
-      10,
-      1
-     ],
-     [
-      4,
-      3,
-      12,
       6,
-      0
+      2,
+      12,
+      1
      ]
     ]
    }
@@ -2433,93 +2381,93 @@
   "flown": {
    "0": [
     [
-     "flight 9",
-     83.4,
-     199.2
-    ],
-    [
-     "flight 6",
-     229.2,
-     339.7
+     "flight 12",
+     83.0,
+     174.4
     ],
     [
      "flight 8",
-     369.7,
-     486.0
+     204.4,
+     309.6
     ],
     [
-     "flight 12",
-     516.0,
-     642.1
+     "flight 4",
+     339.6,
+     450.3
+    ],
+    [
+     "flight 5",
+     480.3,
+     613.6
     ]
    ],
    "1": [
     [
-     "flight 14",
-     83.4,
-     150.9
+     "flight 1",
+     83.0,
+     152.4
+    ],
+    [
+     "flight 9",
+     182.4,
+     280.3
     ],
     [
      "flight 10",
-     180.9,
-     286.4
-    ],
-    [
-     "flight 3",
-     316.4,
-     430.7
+     310.3,
+     420.9
     ],
     [
      "flight 11",
-     460.7,
-     582.3
+     450.9,
+     564.8
     ],
     [
-     "flight 2",
-     612.3,
-     744.4
+     "flight 6",
+     594.9,
+     735.9
     ]
    ],
    "2": [
     [
-     "flight 5",
-     83.4,
-     175.5
-    ],
-    [
-     "flight 4",
-     205.5,
-     319.2
-    ],
-    [
-     "flight 13",
-     349.2,
-     466.9
+     "flight 14",
+     83.0,
+     156.8
     ],
     [
      "flight 7",
-     496.9,
-     626.5
+     186.8,
+     286.1
     ],
     [
-     "flight 1",
-     656.5,
-     801.0
+     "flight 3",
+     316.1,
+     429.0
+    ],
+    [
+     "flight 13",
+     459.0,
+     580.8
+    ],
+    [
+     "flight 2",
+     610.8,
+     752.8
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.8161101532970549,
-    1.594077087744676
+    -1.0365450211272262,
+    2.5256338565539824
    ],
    [
-    1.0210071537903278,
-    -0.24304021934270814
+    0.8005722859601565,
+    0.6885165494665983
    ]
   ],
   "alts": [
@@ -2527,6 +2475,7 @@
    2.5,
    3.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -2534,138 +2483,138 @@
   "method": "zones",
   "drones": 3,
   "fault": 2,
-  "time_s": 799.5,
-  "hexagons": 411,
-  "visited": 339,
-  "coverage": 0.825,
+  "time_s": 774.1,
+  "hexagons": 394,
+  "visited": 329,
+  "coverage": 0.835,
   "messages": 0,
-  "hold_s": 1.2,
+  "hold_s": 9.8,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.03,
+  "min_separation_m": 1.02,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by zones",
     "queues": [
      [
-      5,
-      4,
-      0,
-      1,
-      3
-     ],
-     [
-      2,
+      6,
       13,
-      12,
-      11,
-      8
+      1,
+      3,
+      5
      ],
      [
-      7,
+      4,
+      2,
+      0,
+      8,
+      7
+     ],
+     [
       9,
       10,
-      6
+      12,
+      11
      ]
     ]
    },
    {
-    "t": 377.5,
+    "t": 390.2,
     "what": "drone 2 fault, returns to its pad",
     "drone": 1,
     "xy": [
-     3.616,
-     5.526
+     -1.05,
+     2.543
     ],
-    "unfinished_hexagons": 72,
+    "unfinished_hexagons": 65,
     "unfinished_flights": [
-     "rest of flight 13",
-     "flight 12",
-     "flight 9"
+     "rest of flight 1",
+     "flight 9",
+     "flight 8"
     ]
    }
   ],
   "flown": {
    "0": [
     [
-     "flight 6",
-     83.4,
-     207.4
+     "flight 7",
+     83.0,
+     195.0
     ],
     [
-     "flight 5",
-     237.4,
-     327.5
-    ],
-    [
-     "flight 1",
-     357.5,
-     498.1
+     "flight 14",
+     225.0,
+     294.7
     ],
     [
      "flight 2",
-     528.1,
-     658.3
+     324.7,
+     460.8
     ],
     [
      "flight 4",
-     688.3,
-     799.5
+     490.8,
+     604.5
+    ],
+    [
+     "flight 6",
+     634.6,
+     774.1
     ]
    ],
    "1": [
     [
+     "flight 5",
+     83.0,
+     217.1
+    ],
+    [
      "flight 3",
-     83.4,
-     198.2
+     247.1,
+     360.2
     ],
     [
-     "flight 14",
-     228.2,
-     285.1
-    ],
-    [
-     "flight 13",
-     315.1,
-     377.5
+     "flight 1",
+     390.2,
+     390.2
     ]
    ],
    "2": [
     [
-     "flight 8",
-     83.4,
-     204.7
-    ],
-    [
      "flight 10",
-     234.7,
-     344.9
+     83.0,
+     202.2
     ],
     [
      "flight 11",
-     374.9,
-     500.2
+     232.2,
+     346.3
     ],
     [
-     "flight 7",
-     530.3,
-     660.0
+     "flight 13",
+     376.3,
+     497.1
+    ],
+    [
+     "flight 12",
+     527.1,
+     606.4
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.8161101532970549,
-    1.594077087744676
+    -1.0365450211272262,
+    2.5256338565539824
    ],
    [
-    1.0210071537903278,
-    -0.24304021934270814
+    0.8005722859601565,
+    0.6885165494665983
    ]
   ],
   "alts": [
@@ -2673,6 +2622,7 @@
    2.5,
    3.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -2680,138 +2630,138 @@
   "method": "lpt",
   "drones": 3,
   "fault": 2,
-  "time_s": 755.8,
-  "hexagons": 411,
-  "visited": 327,
-  "coverage": 0.796,
+  "time_s": 726.0,
+  "hexagons": 394,
+  "visited": 319,
+  "coverage": 0.81,
   "messages": 0,
-  "hold_s": 4.5,
+  "hold_s": 11.2,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.0,
+  "min_separation_m": 1.04,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by lpt",
     "queues": [
      [
-      0,
-      5,
-      7,
-      8
-     ],
-     [
-      1,
-      4,
-      9,
-      10,
-      12
-     ],
-     [
       2,
       3,
-      6,
+      5,
       11,
       13
+     ],
+     [
+      0,
+      1,
+      8,
+      9,
+      10
+     ],
+     [
+      4,
+      6,
+      7,
+      12
      ]
     ]
    },
    {
-    "t": 372.1,
+    "t": 353.2,
     "what": "drone 2 fault, returns to its pad",
     "drone": 1,
     "xy": [
-     -0.872,
-     2.08
+     -1.041,
+     2.535
     ],
-    "unfinished_hexagons": 84,
+    "unfinished_hexagons": 75,
     "unfinished_flights": [
-     "rest of flight 10",
-     "flight 11",
-     "flight 13"
+     "rest of flight 9",
+     "flight 10",
+     "flight 11"
     ]
    }
   ],
   "flown": {
    "0": [
     [
-     "flight 1",
-     83.4,
-     237.4
+     "flight 3",
+     83.0,
+     208.0
+    ],
+    [
+     "flight 4",
+     238.0,
+     348.7
     ],
     [
      "flight 6",
-     267.4,
-     377.9
+     378.7,
+     516.3
     ],
     [
-     "flight 8",
-     407.9,
-     524.2
+     "flight 12",
+     546.3,
+     625.2
     ],
     [
-     "flight 9",
-     554.3,
-     657.8
+     "flight 14",
+     655.2,
+     725.9
     ]
    ],
    "1": [
     [
+     "flight 1",
+     83.0,
+     152.4
+    ],
+    [
      "flight 2",
-     83.4,
-     214.3
+     182.4,
+     321.6
     ],
     [
-     "flight 5",
-     244.3,
-     335.9
-    ],
-    [
-     "flight 10",
-     365.9,
-     372.1
+     "flight 9",
+     351.6,
+     353.2
     ]
    ],
    "2": [
     [
-     "flight 3",
-     83.4,
-     198.9
-    ],
-    [
-     "flight 4",
-     228.9,
-     347.2
+     "flight 5",
+     83.0,
+     218.5
     ],
     [
      "flight 7",
-     377.2,
-     505.1
+     248.5,
+     348.9
     ],
     [
-     "flight 12",
-     535.2,
-     666.6
+     "flight 8",
+     378.9,
+     487.8
     ],
     [
-     "flight 14",
-     696.7,
-     755.8
+     "flight 13",
+     517.8,
+     640.2
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.8161101532970549,
-    1.594077087744676
+    -1.0365450211272262,
+    2.5256338565539824
    ],
    [
-    1.0210071537903278,
-    -0.24304021934270814
+    0.8005722859601565,
+    0.6885165494665983
    ]
   ],
   "alts": [
@@ -2819,6 +2769,7 @@
    2.5,
    3.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  },
@@ -2826,158 +2777,158 @@
   "method": "auction",
   "drones": 3,
   "fault": 2,
-  "time_s": 963.9,
-  "hexagons": 411,
-  "visited": 411,
+  "time_s": 924.5,
+  "hexagons": 394,
+  "visited": 394,
   "coverage": 1.0,
   "messages": 92,
   "hold_s": 10.1,
   "collisions": 0,
   "too_close_s": 0.0,
-  "min_separation_m": 1.0,
+  "min_separation_m": 1.07,
   "events": [
    {
-    "t": 83.4,
+    "t": 83.0,
     "what": "plan shared, flights shared out by auction",
     "queues": [
      [
-      8,
-      5,
+      11,
       7,
-      11
+      3,
+      4
+     ],
+     [
+      0,
+      8,
+      9,
+      10,
+      5
      ],
      [
       13,
-      9,
-      2,
-      10,
-      1
-     ],
-     [
-      4,
-      3,
-      12,
       6,
-      0
+      2,
+      12,
+      1
      ]
     ]
    },
    {
-    "t": 383.5,
+    "t": 364.2,
     "what": "drone 2 fault, returns to its pad",
     "drone": 1,
     "xy": [
-     5.87,
-     -2.699
+     -5.605,
+     7.338
     ],
-    "unfinished_hexagons": 78,
+    "unfinished_hexagons": 80,
     "unfinished_flights": [
-     "rest of flight 3",
+     "rest of flight 10",
      "flight 11",
-     "flight 2"
+     "flight 6"
     ],
     "reauction": {
-     "rest of flight 3": "drone 1",
+     "rest of flight 10": "drone 1",
      "flight 11": "drone 1",
-     "flight 2": "drone 3"
+     "flight 6": "drone 3"
     }
    }
   ],
   "flown": {
    "0": [
     [
-     "flight 9",
-     83.4,
-     199.2
-    ],
-    [
-     "flight 6",
-     229.2,
-     339.7
+     "flight 12",
+     83.0,
+     174.4
     ],
     [
      "flight 8",
-     369.7,
-     486.0
+     204.4,
+     309.6
     ],
     [
-     "flight 12",
-     516.0,
-     642.1
+     "flight 4",
+     339.6,
+     450.3
     ],
     [
-     "rest of flight 3",
-     672.1,
-     750.3
+     "flight 5",
+     480.3,
+     613.6
+    ],
+    [
+     "rest of flight 10",
+     643.7,
+     731.4
     ],
     [
      "flight 11",
-     780.4,
-     902.7
+     761.5,
+     876.6
     ]
    ],
    "1": [
     [
-     "flight 14",
-     83.4,
-     150.9
+     "flight 1",
+     83.0,
+     152.4
+    ],
+    [
+     "flight 9",
+     182.4,
+     280.3
     ],
     [
      "flight 10",
-     180.9,
-     286.4
-    ],
-    [
-     "flight 3",
-     316.4,
-     383.5
+     310.3,
+     364.2
     ]
    ],
    "2": [
     [
-     "flight 5",
-     83.4,
-     175.5
-    ],
-    [
-     "flight 4",
-     205.5,
-     319.2
-    ],
-    [
-     "flight 13",
-     349.2,
-     466.9
+     "flight 14",
+     83.0,
+     156.8
     ],
     [
      "flight 7",
-     496.9,
-     626.5
+     186.8,
+     286.1
     ],
     [
-     "flight 1",
-     656.5,
-     801.0
+     "flight 3",
+     316.1,
+     429.0
+    ],
+    [
+     "flight 13",
+     459.0,
+     580.8
     ],
     [
      "flight 2",
-     831.0,
-     963.8
+     610.8,
+     752.8
+    ],
+    [
+     "flight 6",
+     782.8,
+     924.5
     ]
    ]
   },
   "pads": [
    [
-    1.6934387579163688,
-    2.2665086918707154
+    1.4730038900861975,
+    3.198065460680022
    ],
    [
-    -0.8161101532970549,
-    1.594077087744676
+    -1.0365450211272262,
+    2.5256338565539824
    ],
    [
-    1.0210071537903278,
-    -0.24304021934270814
+    0.8005722859601565,
+    0.6885165494665983
    ]
   ],
   "alts": [
@@ -2985,6 +2936,7 @@
    2.5,
    3.5
   ],
+  "rotation": 0.0,
   "field": "real_field",
   "plan_source": "simulate"
  }

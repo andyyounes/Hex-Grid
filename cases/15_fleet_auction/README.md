@@ -1,12 +1,21 @@
 # Case 15: drones share the on-site plan by auction
 
-Case 14 has one drone take the overview photo, plan on site and fly. Here several drones take part. The drone that took the photo, the scout, hovers while it plans, then shares the battery flights with the others by radio. The drones then have to agree on who flies what, and keep going if one of them breaks.
+Case 14 has one drone take the overview photo, plan on site and fly. Here several drones take part. Drone 1, the scout, climbs until its downward camera sees the whole field, takes the overview photo, and hovers there while it segments the photo and plans (case 14). It then shares the battery flights with the others by radio. The drones have to agree on who flies what, keep out of each other's way, and keep going if one of them breaks.
+
+## Coordination in short
+
+Two layers keep the fleet working together:
+
+1. **Who flies what:** an auction. Each drone bids for each battery flight with the time at which it would finish it, and the lowest bid wins. A drone that breaks broadcasts its unfinished hexagons and the others bid for them again.
+2. **Not hitting each other:** one flying height per drone, a clear column of air above a pad before a drone climbs or lands, and the lower number goes first between cruising drones.
+
+In the simulation the drones' messages are counted, not sent: everything runs in one Python script.
 
 ![Each drone's share](out/kinematic/charts/shares_test_field_1_auction.png)
 
 ## How the flights are shared
 
-Three ways are compared on the case 14 plans (244 hexagons in 8 flights on the test field, 412 in 14 on the real field):
+Three ways are compared on the case 14 plans (233 hexagons in 7 flights on the test field, 395 in 14 on the real field; the base hexagon is the take-off point, so 232 and 394 photo stops):
 
 | | who decides | how |
 |---|---|---|
@@ -20,7 +29,7 @@ $$
 b_{d,f} = F_d + T_{d,f}, \qquad F_d \leftarrow b_{d,f} + T_\text{swap} \text{ when } d \text{ wins } f
 $$
 
-where $F_d$ is the time at which drone $d$ is free, $T_{d,f}$ the predicted time of flight $f$ flown from $d$'s pad at $d$'s height (case 12 controller, stand-in drone), and $T_\text{swap} = 30$ s the battery swap. Each round every drone broadcasts its best bid, $K - 1$ messages each, so a full auction costs $K(K-1)$ messages per flight. This is a sequential greedy auction, which is the result the consensus-based bundle algorithm (CBBA) reaches when every drone can hear every other [1]. The scout bids from where it hovers, so its first flight starts later.
+where $F_d$ is the time at which drone $d$ is free, $T_{d,f}$ the predicted time of flight $f$ flown from $d$'s pad at $d$'s height (case 12 controller, stand-in drone), and $T_\text{swap} = 30$ s the battery swap. Each round every drone broadcasts its best bid, $K - 1$ messages each, so a full auction costs $K(K-1)$ messages per flight. This is a sequential greedy auction, which is the result the consensus-based bundle algorithm (CBBA) reaches when every drone can hear every other [1]. The scout bids from where it hovers, so its first flight starts later. With the stand-in drones the scout's climb is a stand-in too and the plan comes from case 14's saved file. In QLabs the scout really takes the photo and plans in the same run (see Run).
 
 ## When a drone breaks
 
@@ -47,22 +56,29 @@ The scout comes down straight above its pad from survey height, so rule 1 covers
 
 | | test field, no fault | test field, drone 2 fault | real field, no fault | real field, drone 2 fault |
 |---|---|---|---|---|
-| zones (50/50 split) | 9.3 min | 227 of 243 hexagons, 9.3 min | 13.3 min | 339 of 411, 13.3 min |
-| central (LPT) | **7.7 min** | 212 of 243, 7.7 min | **12.9 min** | 327 of 411, 12.6 min |
-| auction | 8.1 min | **243 of 243, 9.8 min** | 13.3 min | **411 of 411, 16.1 min** |
+| zones (50/50 split) | **7.7 min** | 193 of 232 hexagons, 7.7 min | 12.9 min | 329 of 394, 12.9 min |
+| central (LPT) | 7.9 min | 171 of 232, 5.7 min | **12.3 min** | 319 of 394, 12.1 min |
+| auction | 8.0 min | **232 of 232, 8.4 min** | 12.5 min | **394 of 394, 15.4 min** |
 
-With two drones a fault hurts more: zones keep 206 of 243 and 293 of 411 hexagons, LPT 178 and 292, while the auction photographs all of them in 15.2 and 28.0 min.
+With two drones a fault hurts more: zones keep 182 of 232 and 292 of 394 hexagons, LPT 185 and 279, while the auction photographs all of them in 13.2 and 27.0 min.
 
-* With no fault, LPT is the fastest. It sorts all flights by length before it gives any out, and the auction can't do that because every round it only takes the best bid. The auction is 0.4 min slower on the test field and 0.4 min on the real field.
-* Zones are the slowest with no fault. Equal hexagon counts are not equal times, since some zones are further from the base or have more turns.
-* With a fault, only the auction still photographs every hexagon. It takes longer because the other drones do drone 2's work too, instead of skipping it.
-* The auction used 48 radio messages on the test field and 84 on the real field, plus 6 and 8 more to re-auction after the fault.
+* With no fault, the three are within 0.6 min of each other. LPT is fastest on the real field: it sorts all flights by length before it gives any out, and the auction can't do that because every round it only takes the best bid. On the test field the zones happen to come out even, so they are fastest there.
+* With a fault, only the auction still photographs every hexagon. It takes longer because the other drones do drone 2's work too, instead of skipping it. (LPT with a fault finishes early on the test field because drone 2's work is simply dropped.)
+* The auction used 42 radio messages on the test field and 84 on the real field, plus 6 and 8 more to re-auction after the fault.
 
 ![Test field schedule with a fault](out/kinematic/charts/fault_schedule_test_field_3_auction.png)
 
 ![Test field with a fault, LPT](out/kinematic/charts/fault_map_test_field_2_lpt.png)
 
 ![Test field with a fault, auction](out/kinematic/charts/fault_map_test_field_3_auction.png)
+
+### Trajectories
+
+Every run draws each drone's path from above and in 3D, in `out/<backend>/charts/`. From above, the path of the drone that breaks stops at the cross, and its unfinished hexagons are flown by the others. In 3D, the scout's climb for the photo stands out above the three flying heights.
+
+![Paths from above, with a fault](out/kinematic/charts/test_field_3_auction_fault_trajectory_top.png)
+
+![Paths in 3D, with a fault](out/kinematic/charts/test_field_3_auction_fault_trajectory_3d.png)
 
 ## Run
 
@@ -73,12 +89,15 @@ python cases/15_fleet_auction/auction.py --backend qlabs --field test_field --dr
 python cases/15_fleet_auction/auction.py --backend qlabs-shape --field test_field --drones 3 --method auction --time-scale 4
 ```
 
-`--fault 0` turns the fault off, `--fault 3 --fault-at 0.6` breaks drone 3 at 60% of the planned time, and `--no-survey` skips the scout's climb. The plan is read from case 14: `out/qlabs/plan_<field>.json` if you ran case 14 in QLabs, otherwise `out/simulate`.
+With `--backend qlabs`, open QLabs and the QDrone 2 Plane workspace first. The script builds the field with its calibration squares and spawns the drones on pads around the middle of the field. Drone 1 climbs, takes the overview photo with its downward camera and plans while it hovers, exactly as in case 14 (the photo, segmentation and plan charts go to `out/qlabs/charts/`). Then the auction shares the flights out and all drones fly. A window shows every drone's downward camera side by side, with what each drone is doing (`--live front` for the front cameras, `--live none` for no window). `--saved-plan` skips the photo and uses case 14's saved plan instead.
+
+`--fault 0` turns the fault off (in QLabs that also means one run instead of two), `--fault 3 --fault-at 0.6` breaks drone 3 at 60% of the planned time, and `--no-survey` skips the scout's climb with stand-in drones. Without QLabs the plan is read from case 14: `out/qlabs/plan_<field>.json` if you ran case 14 in QLabs, otherwise `out/simulate`.
 
 ## Limitations
 
 * Every drone hears every other drone. With a limited radio range, CBBA needs extra rounds to agree, and that isn't simulated here.
 * The fault is a clean return to the pad. A drone that just stops answering would need the others to notice it is silent first.
+* In QLabs the pads ring the middle of the field, not the planned base, because the drones are placed before the photo is taken. Each drone's first and last legs are a few metres longer for it.
 * Bids use predicted flight times from the stand-in drone. The QDrone 2's own times should be fitted in QLabs (see the to-do list in the main README).
 
 ## References

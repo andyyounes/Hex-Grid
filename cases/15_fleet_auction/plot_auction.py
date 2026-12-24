@@ -95,6 +95,61 @@ def gantt(ax, r):
     ax.set_xlabel("time (min); numbers are flights, r = rest of a flight; gaps are battery swaps")
 
 
+def trajectory(r, out_dir, stem):
+    """Top view over the field and 3D view of every drone's path in one run. Returns the file names."""
+    field = r["field"]
+    log = np.array(r["log"], float)
+    k = r["drones"]
+    P = log[:, 1:].reshape(len(log), k, 3)
+    survey = np.array(r.get("survey_log") or [], float)
+    folder = os.path.join(out_dir, "charts")
+    os.makedirs(folder, exist_ok=True)
+    d = json.load(open(os.path.join(ROOT, "cases", CASES[field], "results.json")))
+    size = d["params"]["field_size"]
+    to_u = lambda m: np.asarray(m, float) / 0.25 + size / 2
+    rot = r.get("rotation", 0.0)
+    fig, ax = plt.subplots(figsize=(10, 9))
+    field_map(ax, field, r, rot)
+    for p_ in ax.patches:                                   # hexagons faint, so the paths stand out
+        p_.set_alpha(0.25)
+    if len(survey):
+        ax.plot(to_u(survey[:, 1]), to_u(survey[:, 2]), "-", color="#7b2cbf", linewidth=1.5,
+                label="drone 1 survey")
+    for i in range(k):
+        air = P[:, i, 2] > 0.3
+        ax.plot(np.where(air, to_u(P[:, i, 0]), np.nan), np.where(air, to_u(P[:, i, 1]), np.nan), "-",
+                color=COLORS[i], linewidth=1.3, label=f"drone {i + 1} ({r['alts'][i]:.1f} m)")
+    lo = min(0.0, np.nanmin(to_u(P[:, :, 0])) - 2, np.nanmin(to_u(P[:, :, 1])) - 2)
+    hi = max(size, np.nanmax(to_u(P[:, :, 0])) + 2, np.nanmax(to_u(P[:, :, 1])) + 2)
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=9)
+    flown = [float(np.sum(np.linalg.norm(np.diff(P[:, i], axis=0), axis=1))) for i in range(k)]
+    ax.set_title(f"Paths from above: {r['method']}, {k} drones, {r['visited']} of {r['hexagons']} hexagons\n"
+                 f"flown {', '.join(f'{f:.0f}' for f in flown)} m, done in {r['time_s'] / 60:.1f} min")
+    a = f"{stem}_trajectory_top.png"
+    fig.savefig(os.path.join(folder, a), dpi=110, bbox_inches="tight")
+    plt.close(fig)
+
+    fig = plt.figure(figsize=(10, 8))
+    ax3 = fig.add_subplot(1, 1, 1, projection="3d")
+    fx, fy = (np.array(d["fence"]["x"]) - size / 2) * 0.25, (np.array(d["fence"]["y"]) - size / 2) * 0.25
+    ax3.plot(np.r_[fx, fx[0]], np.r_[fy, fy[0]], 0, "k-", linewidth=1)
+    if len(survey):
+        ax3.plot(survey[:, 1], survey[:, 2], survey[:, 3], "-", color="#7b2cbf", linewidth=1.3)
+    for i in range(k):
+        ax3.plot(P[:, i, 0], P[:, i, 1], P[:, i, 2], "-", color=COLORS[i], linewidth=1.0)
+    ax3.set_xlabel("x (m)")
+    ax3.set_ylabel("y (m)")
+    ax3.set_zlabel("height (m)")
+    ax3.view_init(elev=28, azim=-60)
+    ax3.set_title("Paths in 3D: one height per drone, climbs and landings above the pads")
+    b = f"{stem}_trajectory_3d.png"
+    fig.savefig(os.path.join(folder, b), dpi=110, bbox_inches="tight")
+    plt.close(fig)
+    return [a, b]
+
+
 def main():
     fields = ["test_field", "real_field"]
     rot = {f: json.load(open(os.path.join(ROOT, "cases", "14_onsite_planning", "out", "simulate",
@@ -131,6 +186,12 @@ def main():
         fig.tight_layout()
         pr.save_panels(fig, os.path.join(OUT, f"shares_{field}.png"), names=["auction"])
         plt.close(fig)
+
+    for field in fields:
+        for tag in ("ok", "fault"):
+            r = load(field, k, "auction", tag)
+            r["rotation"] = rot[field]
+            trajectory(r, OUT, f"{field}_{k}_auction_{tag}")
 
     summary = json.load(open(os.path.join(OUT, "summary.json")))
     fig, axes = plt.subplots(1, 2, figsize=(18, 7.5))

@@ -116,7 +116,24 @@ def qlabs_overview(qlabs, field, scale, size_px=640, fov=60.0):
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB), height
 
 
-def goto(drone, target, v_max=1.5, tol=0.15, timeout=90.0, dt=0.05, state=None):
+TRACE = []          # the whole trajectory: [t, x, y, z, phase], phases: survey, planning, to base, flight N
+
+
+_T0 = []
+
+
+def record(p, phase, dt=0.05, realtime=False):
+    """Adds one point to the trajectory: wall-clock time in QLabs, simulated time otherwise."""
+    if realtime:
+        if not _T0:
+            _T0.append(time.time() - (TRACE[-1][0] if TRACE else 0.0))
+        t = time.time() - _T0[0]
+    else:
+        t = TRACE[-1][0] + dt if TRACE else 0.0
+    TRACE.append([round(t, 2), round(float(p[0]), 3), round(float(p[1]), 3), round(float(p[2]), 3), phase])
+
+
+def goto(drone, target, v_max=1.5, tol=0.15, timeout=90.0, dt=0.05, state=None, phase="survey"):
     """Flies the drone to a point with the case 12 PID controller. Returns (position, yaw, velocity)."""
     ctrl = qm.PID()
     p, yaw, v, _ = state if state else drone.step([0, 0, 0], dt)
@@ -127,6 +144,7 @@ def goto(drone, target, v_max=1.5, tol=0.15, timeout=90.0, dt=0.05, state=None):
         if np.linalg.norm(err) < tol and np.linalg.norm(v) < 0.15:
             break
         p, yaw, v, _ = drone.step(qm.to_body(ctrl(err, v, dt, v_max), yaw), dt)
+        record(p, phase, dt, drone.realtime)
         t += dt
         if hasattr(drone, "show_live"):
             drone.show_live()
@@ -135,13 +153,14 @@ def goto(drone, target, v_max=1.5, tol=0.15, timeout=90.0, dt=0.05, state=None):
     return p, yaw, v, False
 
 
-def hold_while(drone, target, busy, state, dt=0.05):
+def hold_while(drone, target, busy, state, dt=0.05, phase="planning"):
     """Keeps the drone hovering at target (PID) for as long as busy() is True, e.g. while it plans."""
     ctrl = qm.PID()
     p, yaw, v, _ = state
     while busy():
         tick = time.time()
         p, yaw, v, _ = drone.step(qm.to_body(ctrl(np.array(target, float) - p, v, dt, 0.5), yaw), dt)
+        record(p, phase, dt, drone.realtime)
         if hasattr(drone, "show_live"):
             drone.show_live()
         if drone.realtime:
@@ -184,7 +203,8 @@ def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0, s
         print(f"climbing to {alt:.0f} m ...", flush=True)
         state = goto(drone, [0.0, 0.0, alt], state=state)
         print(f"  at {state[0][2]:.1f} m, taking a test photo", flush=True)
-        state = hold_while(drone, state[0].copy(), lambda t0=time.time(): time.time() - t0 < 1.0, state) \
+        state = hold_while(drone, state[0].copy(), lambda t0=time.time(): time.time() - t0 < 1.0, state,
+                           phase="survey") \
             if drone.realtime else state                     # let the drone settle and the image update
         ok, _, img = drone.drone.get_image(drone.drone.CAMERA_DOWNWARD)
         if ok and img is not None and img.size:
@@ -256,7 +276,7 @@ def inverse(A):
     return np.linalg.inv(M)[:2]
 
 
-def fence_from_walls(blue):
+def fence_from_walls(blue, erode_px=0):
     """Closes the blue walls, fills what they enclose, and returns the outline as a pixel polygon."""
     import cv2
     h, w = blue.shape
@@ -280,11 +300,17 @@ def fence_from_walls(blue):
         c = cv2.convexHull(pts)
         inside = np.zeros((h, w), np.uint8)
         cv2.fillPoly(inside, [c.reshape(-1, 2)], 1)
+    if erode_px > 0:                                         # keep a safety margin inside the walls
+        k = 2 * int(round(erode_px)) + 1
+        inside = cv2.erode(inside.astype(np.uint8), np.ones((k, k), np.uint8))
+        cnts, _ = cv2.findContours(inside, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        if cnts:
+            c = max(cnts, key=cv2.contourArea)
     poly = cv2.approxPolyDP(c, 0.004 * cv2.arcLength(c, True), True)[:, 0, :]
     return poly.astype(float), inside.astype(bool)
 
 
-def build_planner_inputs(img, calib, scale, margin_m=1.0):
+def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
     """Turns the photo into what the planner takes: a no-go mask and a fence polygon in field units."""
     import cv2
     masks = color_masks(img)
@@ -293,7 +319,8 @@ def build_planner_inputs(img, calib, scale, margin_m=1.0):
     cv2.fillPoly(keep, [np.round(field_box_px(A, calib)).astype(np.int32)], 1)
     for name in ("red", "blue"):
         masks[name] = masks[name] & keep.astype(bool)
-    poly_px, inside = fence_from_walls(masks["blue"])
+    m_per_px = math.sqrt(abs(np.linalg.det(A[:, :2])))
+    poly_px, inside = fence_from_walls(masks["blue"], erode_px=fence_margin_m / m_per_px)
     fx_m, fy_m = apply(A, poly_px[:, 0], poly_px[:, 1])
     origin = np.array([fx_m.min() - margin_m, fy_m.min() - margin_m])
     extent = max(fx_m.max() - fx_m.min(), fy_m.max() - fy_m.min()) + 2 * margin_m
@@ -430,6 +457,73 @@ def figures(img, inp, p, scale, out_dir, field, result):
     plt.close(fig)
 
 
+def plot_trajectory(trace, p, inp, scale, out_dir, field):
+    """Top view over the planned honeycomb, 3D view, and height over time of the path the drone flew."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import plot_results as pr
+    if not trace:
+        return
+    t = np.array([r[0] for r in trace])
+    xyz = np.array([r[1:4] for r in trace], float)
+    phase = [r[4] for r in trace]
+    hover = np.array([len(r) > 5 and r[5] == 1 for r in trace])
+    origin = inp["origin"]
+    ux, uy = (xyz[:, 0] - origin[0]) / scale, (xyz[:, 1] - origin[1]) / scale    # field units, as the plan
+    names = list(dict.fromkeys(phase))
+    flights = [n for n in names if n.startswith("flight")]
+    fcol = dict(zip(flights, plt.cm.tab10(np.linspace(0, 1, 10))[:len(flights)] if len(flights) <= 10
+                    else plt.cm.tab20(np.linspace(0, 1, len(flights)))))
+    color = {"survey": "#7b2cbf", "planning": "#ff006e", "to base": "#555555"} | {n: fcol[n] for n in flights}
+
+    fig = plt.figure(figsize=(18, 8))
+    ax = fig.add_subplot(1, 2, 1)
+    g = p["graph"]
+    cells = {"x": list(g["all_x"]), "y": list(g["all_y"]), "nogo": [bool(b) for b in g["all_nogo"]]}
+    pr.BACKGROUND = None
+    pr.hp.field_size = inp["field_size"]
+    pr.draw_grid(ax, cells, g["placement"]["rotation"], {"x": list(inp["fence_x"]), "y": list(inp["fence_y"])})
+    for n in names:
+        m = np.array([q == n for q in phase])
+        ax.plot(np.where(m, ux, np.nan), np.where(m, uy, np.nan), "-", color=color[n], linewidth=1.4, label=n)
+    ax.plot(ux[hover], uy[hover], ".", color="black", markersize=3, label="photo stops")
+    ax.plot(ux[0], uy[0], "^", color="black", markersize=10, label="take-off")
+    ax.set_xlim(min(0, np.nanmin(ux) - 1), max(inp["field_size"], np.nanmax(ux) + 1))
+    ax.set_ylim(min(0, np.nanmin(uy) - 1), max(inp["field_size"], np.nanmax(uy) + 1))
+    ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1.0), fontsize=8)
+    flown = float(np.sum(np.linalg.norm(np.diff(xyz, axis=0), axis=1)))
+    ax.set_title(f"Trajectory from above: {flown:.0f} m flown in {t[-1] / 60:.1f} min")
+
+    fig3 = plt.figure(figsize=(10, 8))
+    ax3 = fig3.add_subplot(1, 1, 1, projection="3d")
+    fx, fy = inp["fence_x"], inp["fence_y"]
+    ax3.plot(np.r_[fx, fx[0]] * scale + origin[0], np.r_[fy, fy[0]] * scale + origin[1], 0, "k-", linewidth=1)
+    for n in names:
+        m = np.array([q == n for q in phase])
+        ax3.plot(np.where(m, xyz[:, 0], np.nan), np.where(m, xyz[:, 1], np.nan), np.where(m, xyz[:, 2], np.nan),
+                 "-", color=color[n], linewidth=1.2)
+    ax3.set_xlabel("x (m)")
+    ax3.set_ylabel("y (m)")
+    ax3.set_zlabel("height (m)")
+    ax3.set_title(f"Trajectory in 3D: highest point {xyz[:, 2].max():.1f} m")
+    ax3.view_init(elev=28, azim=-60)
+    os.makedirs(os.path.join(out_dir, "charts"), exist_ok=True)
+    fig3.savefig(os.path.join(out_dir, "charts", f"trajectory_{field}_3_3d.png"), dpi=110, bbox_inches="tight")
+    plt.close(fig3)
+
+    ax = fig.add_subplot(1, 2, 2)
+    for n in names:
+        m = np.array([q == n for q in phase])
+        ax.plot(np.where(m, t / 60, np.nan), np.where(m, xyz[:, 2], np.nan), "-", color=color[n], label=n)
+    ax.set_xlabel("time (min)")
+    ax.set_ylabel("height (m)")
+    ax.set_title("Height over time: climb for the photo, hover while planning, then the flights")
+    fig.tight_layout()
+    pr.save_panels(fig, os.path.join(out_dir, f"trajectory_{field}.png"), names=["top", "height"])
+    plt.close(fig)
+
+
 # --------------------------------------------------------------------------- main
 
 def main():
@@ -522,7 +616,8 @@ def main():
     todo = missions[:a.flights] if a.flights else missions
     base = todo[0]["points"][0][:2]
     if a.backend == "qlabs":
-        state = goto(drone, [base[0], base[1], a.altitude], state=state)       # from the photo spot to the base
+        state = goto(drone, [base[0], base[1], a.altitude], state=state,       # from the photo spot to the base
+                     phase="to base")
     elif a.backend == "qlabs-shape":
         drone = qm.QLabsShapeDrone(base=base, qlabs=qlabs)
         drone.time_scale = a.time_scale
@@ -534,11 +629,22 @@ def main():
             if a.backend == "qlabs" and a.photos != "none" else None
         in_air = a.backend == "qlabs" and i == 1                 # the first flight starts from the hover
         res = qm.fly(drone, fl, a.altitude, a.speed, a.hover, 0.05, photo_dir=photo_dir, start=not in_air)
+        t0 = TRACE[-1][0] if TRACE else 0.0
+        _T0.clear()                                              # wall clock restarts after the flight
+        for row in res["log"]:
+            TRACE.append([round(t0 + row[0], 2), row[1], row[2], row[3], f"flight {i}", row[5]])
         flown.append({k: res[k] for k in ("completed", "time_s", "flown_m", "collisions", "stops_made", "photos")})
         print(f"flight {i}: {fl['stops']} stops, {res['time_s']:.0f} s, collisions {res['collisions']}, "
               f"photos {res['photos']}, {'done' if res['completed'] else 'NOT completed'}")
     with open(os.path.join(out_dir, f"flown_{a.field}.json"), "w") as f:
         json.dump(flown, f, indent=1)
+    with open(os.path.join(out_dir, f"trajectory_{a.field}.json"), "w") as f:
+        json.dump(TRACE, f)
+    try:
+        plot_trajectory(TRACE, p, inp, a.scale, out_dir, a.field)
+        print(f"trajectory charts saved in {os.path.join(out_dir, 'charts')}")
+    except Exception as e:                                        # a chart must never stop the run
+        print(f"could not draw the trajectory: {e}")
     if qlabs is not None:
         if hasattr(drone, "close_live"):
             drone.close_live()
