@@ -50,6 +50,74 @@ Each case has its own folder with its results, charts and a short README.
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
+## In pictures
+
+A tour of the project, from the field photo to a fleet of drones in QLabs. Each case folder has the details.
+
+### The fields and their no-go zones
+
+| **Test field, modelled on my drone photo** | **Its segmentation: no-go in red** |
+|---|---|
+| ![Test field, modelled on my drone photo](cases/01_test_field/charts/field_preview_1_field.png) | ![Its segmentation: no-go in red](cases/01_test_field/charts/field_preview_2_segmentation.png) |
+| **Real field: my segmentation heatmap** | **The no-go mask taken from it** |
+| ![Real field: my segmentation heatmap](cases/02_real_field/charts/mask_preview_1_heatmap.png) | ![The no-go mask taken from it](cases/02_real_field/charts/mask_preview_3_no_go_mask.png) |
+
+### Placing the grid and planning the routes
+
+| **Original grid** | **Optimized grid: 221 → 235 hexagons in one path** |
+|---|---|
+| ![Original grid](cases/01_test_field/charts/routes_1_before.png) | ![Optimized grid: 221 → 235 hexagons in one path](cases/01_test_field/charts/routes_2_after.png) |
+| **Start to goal: Dijkstra, A*, D* Lite, BFS, greedy** | **Replanning when new no-go zones appear** |
+| ![Start to goal: Dijkstra, A*, D* Lite, BFS, greedy](cases/02_real_field/charts/routes_3_start_to_goal.png) | ![Replanning when new no-go zones appear](cases/02_real_field/charts/routes_4_replanning.png) |
+| **The coverage path cut into battery flights** | **Soft no-go costs: keeping away from risky ground** |
+| ![The coverage path cut into battery flights](cases/02_real_field/charts/routes_5_battery.png) | ![Soft no-go costs: keeping away from risky ground](cases/03_soft_no_go/charts/real_field_soft_no_go_1_routes.png) |
+
+### Energy, safety and the exact optimum
+
+| **Lowest-energy path: far fewer turns** | **Safe landing hexagons for emergency stops** |
+|---|---|
+| ![Lowest-energy path: far fewer turns](cases/04_energy_turns/charts/real_field_energy_turns_3_lowest_energy_path.png) | ![Safe landing hexagons for emergency stops](cases/04_energy_turns/charts/real_field_emergency_stops_1_safe_landing.png) |
+| **Exact optimum (integer programming) on the test field** | **Choosing the grid by the mission, not the count** |
+| ![Exact optimum (integer programming) on the test field](cases/05_exact_solver/charts/test_field_exact_2_full_field.png) | ![Choosing the grid by the mission, not the count](cases/06_mission_placement/charts/real_field_mission_2_mission_choice.png) |
+
+### New ideas: uncertainty, the border, two fences and learning
+
+| **No-go probability per hexagon** | **Partly no-go against unsure, under sun glare** |
+|---|---|
+| ![No-go probability per hexagon](cases/07_uncertainty/charts/real_field_uncertainty_2_probability_map.png) | ![Partly no-go against unsure, under sun glare](cases/19_learned_segmentation/charts/test_field_dusk_glare_partly_vs_unsure.png) |
+| **Every placement: hexagons against border coverage** | **Two fences, a grid for each** |
+| ![Every placement: hexagons against border coverage](cases/08_border_walk/charts/real_field_border_walk_3_pareto.png) | ![Two fences, a grid for each](cases/09_two_fences/charts/two_fences_2_grid_per_fence.png) |
+| **Hexagon size from the camera footprint** | **A placement policy tested on fields it never saw** |
+| ![Hexagon size from the camera footprint](cases/18_camera_footprint/charts/footprint_1_hexagons.png) | ![A placement policy tested on fields it never saw](cases/20_rl_new_fields/charts/new_fields.png) |
+
+### Flying it in Quanser QLabs
+
+| **My QDrone 2 flying the route in QLabs** | **The PID position controller on a whole mission** |
+|---|---|
+| ![My QDrone 2 flying the route in QLabs](docs/images/qlabs_qdrone2_flying.png) | ![The PID position controller on a whole mission](cases/12_qdrone_sim/charts/controller_3_mission.png) |
+| **On site: the drone's one overview photo** | **Segmented on the spot** |
+| ![On site: the drone's one overview photo](cases/14_onsite_planning/out/simulate/charts/onsite_test_field_1_photo.png) | ![Segmented on the spot](cases/14_onsite_planning/out/simulate/charts/onsite_test_field_2_segmentation.png) |
+| **Planned while it hovers** | **The flown trajectory in 3D** |
+| ![Planned while it hovers](cases/14_onsite_planning/out/simulate/charts/onsite_test_field_3_plan.png) | ![The flown trajectory in 3D](cases/14_onsite_planning/out/simulate/charts/trajectory_real_field_3_3d.png) |
+
+### Several drones working together
+
+| **3 drones in QLabs: 235 of 235 hexagons in 4.6 min** | **6 drones in QLabs sharing the field** |
+|---|---|
+| ![3 drones in QLabs: 235 of 235 hexagons in 4.6 min](docs/images/qlabs_3_drones_live_map.png) | ![6 drones in QLabs sharing the field](docs/images/qlabs_6_drones_live_map.png) |
+| **A drone breaks: the others take its work by auction** | **Three drones kept apart by time and height** |
+| ![A drone breaks: the others take its work by auction](cases/15_fleet_auction/out/kinematic/charts/fault_map_real_field_4_zones_auction.png) | ![Three drones kept apart by time and height](cases/13_multi_drone/charts/three_drones_real_field_2_paths.png) |
+| **Sharing one charger: charge only what the next flight needs** | **Seven scenarios: baseline against coordinated** |
+| ![Sharing one charger: charge only what the next flight needs](cases/16_charging/charts/test_field_3d_1p_partial.png) | ![Seven scenarios: baseline against coordinated](cases/17_scenarios/charts/compare.png) |
+
+### Scenarios and Gazebo
+
+| **A tractor crosses the field: drones reroute and revisit** | **Rising wind: flights re-cut so none eats the reserve** |
+|---|---|
+| ![A tractor crosses the field: drones reroute and revisit](cases/17_scenarios/charts/test_field_tractor_coordinated.png) | ![Rising wind: flights re-cut so none eats the reserve](cases/17_scenarios/charts/test_field_wind_coordinated.png) |
+| **Dusk and glare: two photos merged** | **The Gazebo world with the GPS missions on it** |
+| ![Dusk and glare: two photos merged](cases/17_scenarios/charts/real_field_dusk.png) | ![The Gazebo world with the GPS missions on it](cases/21_gazebo/worlds/real_field_top_view.png) |
+
 ## Demo
 
 [`demo/index.html`](demo/index.html) opens in any browser, with no install. Load one of the two example fields or upload your own image: the page finds the no-go zones from the colours, lays the hexagon grid over the field, finds the grid with the most hexagons, and plans one closed route around the no-go zones. Sliders set the hexagon size, twist and shift. `python demo/build_demo.py` rebuilds it after changing `demo/template.html`.
@@ -263,6 +331,14 @@ The single lowest-energy tour is cut into flights by the same dynamic programmin
 | Hexagons with at most 1 expected no-go stop (case 7) | 54 | 142 |
 | Border walk: hexagons, border strip (case 8) | 234, 70.0% | 409, 65.6% |
 | Best REINFORCE run (case 10) | 231 | 409 |
+| Border walk, every placement scored: pick within 1% of the most hexagons (case 8) | 232, 70.5% | 406, 68.7% |
+| On-site planning from one photo: no-go found, hexagons, flights (case 14) | 29 of 29, 210, 7 | 61 of 61, 356, 13 |
+| 3 drones, one breaks: hexagons photographed, zones only / auction (case 15) | 176 / **209 of 209** | 274 / **355 of 355** |
+| 3 drones in QLabs, zones + auction (my run) | 235 of 235 in 4.6 min | |
+| One charger for 3 drones, partial charging (case 16) | 22.3 min | 52.4 min |
+| Hexagon size from the camera at 1.5 m: hexagons, flights, minutes (case 18) | 91, 5, 5.7 | 149, 8, 9.2 |
+| No-go pixels found at dusk (IoU), learned model / colour rules (case 19) | **0.90** / 0.32 | **0.90** / 0.31 |
+| Placement policy on a field it never saw, best of 10 / search of 250 (case 20) | 226 / 235 | 399 / 404 |
 
 Details and charts are in each case folder.
 
@@ -294,6 +370,15 @@ Removed from this repo because they no longer run correctly (they stay in the gi
 - **The no-go probability mixes two things.** In case 7, a hexagon that is partly covered by a no-go zone and a hexagon the segmentation is unsure about both get a middle value.
 - **One drone, no wind.** Several drones, charging pads and wind are on the to-do list.
 - **Random searches depend on their seed.** Monte Carlo, the GA and REINFORCE can land on different placements from run to run; case 10 runs three seeds to show the spread.
+
+## Still to run on my own computer
+
+Everything above runs from this repository. These steps need my computer, because they use QLabs or software I install myself:
+
+- **Gazebo:** install Gazebo Harmonic, ArduPilot SITL and the ardupilot_gazebo plugin, then fly case 11's missions in case 21's worlds with `fly_missions.py` and compare time, distance and battery with QLabs and the energy model.
+- **Scenarios in QLabs:** run case 17's scenarios with `--backend qlabs`, starting with emergency stops (`--scenario battery`).
+- **Turn cost from QLabs:** fit the turn cost to real QDrone 2 flights with `python cases/12_qdrone_sim/analyse.py --backend qlabs`, then rerun case 4 with it.
+- **Segmentation on QLabs photos:** train case 19's model on QLabs overview photos too, so it matches what the drone really sees.
 
 ## To-do
 
