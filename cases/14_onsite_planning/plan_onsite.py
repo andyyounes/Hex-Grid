@@ -159,7 +159,7 @@ def sees_whole_field(rgb, calib):
     return not (m["blue"] & edge).any() and m["blue"].sum() > 50
 
 
-def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0):
+def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0, save_dir=None):
     """The QDrone 2 takes the overview photo itself: it climbs above the middle of the field, a few metres
     at a time, until its downward camera sees the whole fence and all three calibration squares."""
     import cv2
@@ -175,6 +175,9 @@ def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0):
             if drone.realtime else state                     # let the drone settle and the image update
         ok, _, img = drone.drone.get_image(drone.drone.CAMERA_DOWNWARD)
         if ok and img is not None and img.size:
+            if save_dir:
+                os.makedirs(save_dir, exist_ok=True)
+                cv2.imwrite(os.path.join(save_dir, f"test_photo_{alt:02.0f}m.jpg"), img)
             rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
             if sees_whole_field(rgb, calib):
                 print(f"the drone sees the whole field from {alt:.0f} m ({rgb.shape[1]}x{rgb.shape[0]} photo)")
@@ -455,7 +458,8 @@ def main():
             drone = qm.QLabsDrone(camera=a.camera, base=takeoff, qlabs=qlabs, live=a.live,
                                   photo_camera=None if a.photos == "none" else a.photos)
             if survey == "drone":
-                img, h, state = drone_overview(drone, a.field, a.scale)
+                img, h, state = drone_overview(drone, a.field, a.scale,
+                                               save_dir=os.path.join(out_dir, "survey_test_photos"))
                 if img is None:
                     print("the drone could not see the whole field; using the camera above the field instead")
                     survey = "camera"
