@@ -105,7 +105,7 @@ With `--backend qlabs`, open QLabs and the QDrone 2 Plane workspace first. The s
 
 * Every drone hears every other drone. With a limited radio range, CBBA needs extra rounds to agree, and that isn't simulated here.
 * The fault is a clean return to the pad. A drone that just stops answering would need the others to notice it is silent first.
-* In QLabs the drones are placed before the photo, on pads around the middle of the field, so the planner puts the base at the hexagon nearest to the pads. Every flight goes pad → base → route → base → pad, so only the short hop between pad and base is a straight line; the rest follows the planned path around the no-go zones.
+* In QLabs the drones are placed before the photo, on pads around the middle of the field (each moved to clear ground if a tree, lake or building is in the way), so the planner puts the base at the hexagon nearest to the pads. Every flight goes pad → base → route → base → pad, so only the short hop between pad and base is a straight line; the rest follows the planned path around the no-go zones.
 * Bids use predicted flight times from the stand-in drone. The QDrone 2's own times should be fitted in QLabs (see the to-do list in the main README).
 
 ## References

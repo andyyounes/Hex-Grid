@@ -40,7 +40,7 @@ def field_geometry(field, scale):
 
 
 WOOD = [0.42, 0.26, 0.11]
-WATER = [0.16, 0.42, 0.78]
+WATER = [0.1, 0.22, 0.8]          # deep blue: QLabs light shifts it towards cyan, so keep it far from the cyan square
 GRASS = [0.58, 0.68, 0.45]          # pale sage: far less saturated than the trees, so it stays free
 
 
@@ -108,6 +108,50 @@ def lake_cells(cells, r, min_size=5):
         if len(group) >= min_size:
             lake.update(nogo[j] for j in group)
     return lake
+def clear_pads(field, scale, pads, gap=0.4, spacing=1.2, wall=0.6):
+    """Moves each landing pad, if needed, to the nearest spot that is clear of trees, lakes and buildings,
+    inside the fence and at least `spacing` m from the other pads, so no drone starts inside a tree."""
+    edges, cells, r = field_geometry(field, scale)
+    fence = [e[0] for e in edges]
+    lake = lake_cells(cells, r)
+    blocked = [(x, y, (1.05 if (x, y) in lake else 0.9) * r + gap) for x, y, g in cells if g]
+    blocked += [(bx, by, math.hypot(bl, bw) / 2 + 0.05 + gap) for bx, by, bl, bw, _ in buildings(field, scale)]
+
+    def inside(px, py):
+        c = False
+        for (x0, y0), (x1, y1) in zip(fence, fence[1:] + fence[:1]):
+            if (y0 > py) != (y1 > py) and px < x0 + (py - y0) * (x1 - x0) / (y1 - y0):
+                c = not c
+        return c
+
+    def to_fence(px, py):
+        best = 1e9
+        for (x0, y0), (x1, y1) in edges:
+            dx, dy = x1 - x0, y1 - y0
+            t = max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / max(1e-9, dx * dx + dy * dy)))
+            best = min(best, math.hypot(px - x0 - t * dx, py - y0 - t * dy))
+        return best
+
+    out = []
+
+    def ok(px, py):
+        return (inside(px, py) and to_fence(px, py) > wall and all(math.hypot(px - x, py - y) > d for x, y, d in blocked)
+                and all(math.hypot(px - x, py - y) >= spacing for x, y in out))
+
+    for px, py in pads:
+        spot = (px, py) if ok(px, py) else None
+        rad = 0.1
+        while spot is None and rad < 6.0:
+            for k in range(36):
+                q = (px + rad * math.cos(k * math.pi / 18), py + rad * math.sin(k * math.pi / 18))
+                if ok(*q):
+                    spot = q
+                    break
+            rad += 0.1
+        out.append(spot if spot else (px, py))
+    return [(round(x, 3), round(y, 3)) for x, y in out]
+
+
 GREENS = [[0.13, 0.42, 0.13], [0.2, 0.52, 0.16], [0.09, 0.35, 0.12], [0.24, 0.47, 0.1]]
 
 

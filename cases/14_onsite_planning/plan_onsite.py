@@ -234,13 +234,10 @@ def field_box_px(A, calib):
 def sees_whole_field(rgb, calib, margin_px=3):
     """True when all three calibration squares show and the square they mark out around the field lies
     inside the photo. Anything outside that square (the drone's own legs, the plane's edge) is ignored."""
-    m = color_masks(rgb)
-    if any(largest_blob_centroid(m[name]) is None for name in calib):
+    found = locate_calibration(rgb, calib)
+    if found is None:
         return False
-    try:
-        box = field_box_px(pixel_to_world(m, calib), calib)
-    except (SystemExit, np.linalg.LinAlgError):
-        return False
+    box = field_box_px(found["A"], calib)
     h, w = rgb.shape[:2]
     return bool((box[:, 0] >= margin_px).all() and (box[:, 0] < w - margin_px).all()
                 and (box[:, 1] >= margin_px).all() and (box[:, 1] < h - margin_px).all())
@@ -271,9 +268,9 @@ def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0, s
                 print(f"the drone sees the whole field from {alt:.0f} m ({rgb.shape[1]}x{rgb.shape[0]} photo)")
                 drone.overlay = "survey: photo taken, planning"
                 return rgb, alt, state
-            m = color_masks(rgb)
+            m, cm = color_masks(rgb), calibration_candidates(rgb)
             print(f"  not all of the field yet (no-go {int(m['red'].sum())}, fence {int(m['blue'].sum())} pixels,"
-                  f" squares seen {sum(largest_blob_centroid(m[n]) is not None for n in calib)} of 3)", flush=True)
+                  f" square colours seen {sum(bool(cm[n]) for n in calib)} of 3)", flush=True)
         else:
             print("  the downward camera sent no image", flush=True)
         alt += step
@@ -299,7 +296,7 @@ def color_masks(img):
     # paler colours than the others; the grey-blue floor has a different hue, so it stays out
     red = (s > 0.28) & (v > 0.5) & ((h < 12) | (h > 335))
     tree = (s > 0.45) & (v > 0.12) & (h > 75) & (h < 160)        # trees: saturated green (pale grass stays free)
-    water = (s > 0.55) & (v > 0.35) & (h > 200) & (h < 230)      # lakes: same hue as the floor, far more saturated
+    water = (s > 0.55) & (v > 0.35) & (h > 190) & (h < 250)      # lakes: same hue as the floor, far more saturated
     red = red | tree | water
     # the wooden fence: brown, darker than the yellow calibration square and the hay outside the field
     wood = (s > 0.4) & (v > 0.18) & (v < 0.8) & (h > 16) & (h < 45)
@@ -315,6 +312,78 @@ def largest_blob_centroid(mask):
         return None
     k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
     return cent[k]                                            # (u, v) = (column, row)
+
+
+CALIB_SIZE_M = 0.5          # side of each calibration square (field_scene.place_calibration)
+
+
+def calibration_candidates(rgb, keep=15):
+    """Blobs that could be a calibration square, by hue only, since QLabs lighting washes colours out
+    (a cyan square can come out with saturation 0.2). Lakes and hay can share these hues, so this returns
+    up to `keep` blobs per colour and locate_calibration picks the three that fit together."""
+    import cv2
+    h, s, v = hsv(rgb)
+    tinted = (s > 0.12) & (v > 0.35)
+    hue = {"cyan": (h > 170) & (h < 200), "magenta": (h > 280) & (h < 335), "yellow": (h > 40) & (h < 72)}
+    out = {}
+    for name, m in hue.items():
+        n, lab, stats, cent = cv2.connectedComponentsWithStats((tinted & m).astype(np.uint8), 8)
+        blobs = []
+        for k in range(1, n):
+            area = int(stats[k, cv2.CC_STAT_AREA])
+            w, hh = stats[k, cv2.CC_STAT_WIDTH], stats[k, cv2.CC_STAT_HEIGHT]
+            if area < 3 or max(w, hh) > 3 * min(w, hh) + 2 or area < 0.4 * w * hh:
+                continue                                      # not square-ish
+            pix = rgb[lab == k].astype(float) / 255.0
+            blobs.append({"c": cent[k], "area": area, "rgb": pix.mean(axis=0),
+                          "box": (stats[k, 0], stats[k, 1], w, hh)})
+        out[name] = sorted(blobs, key=lambda b: -b["area"])[:keep]
+    return out
+
+
+def locate_calibration(rgb, calib, max_stretch=0.1):
+    """The three calibration squares and the pixel-to-metre map they give. Of all the candidate blobs it
+    takes the three whose map is closest to a plain rotation and zoom (no stretch or slant) and whose size
+    matches a 0.5 m square. Returns None when no three blobs fit."""
+    import itertools
+    cand = calibration_candidates(rgb)
+    names = list(calib)
+    if any(not cand[n] for n in names):
+        return None
+    dst = np.array([calib[n] for n in names], float)
+    best = None
+    for combo in itertools.product(*[cand[n] for n in names]):
+        src = np.array([[b["c"][0], b["c"][1], 1.0] for b in combo])
+        try:
+            A = np.linalg.solve(src, dst).T
+        except np.linalg.LinAlgError:
+            continue
+        sv = np.linalg.svd(A[:, :2], compute_uv=False)
+        if sv[1] <= 0:
+            continue
+        stretch = math.log(sv[0] / sv[1])
+        m2 = abs(np.linalg.det(A[:, :2]))                    # square metres per pixel
+        size = np.mean([abs(math.log(max(b["area"], 1) * m2 / CALIB_SIZE_M ** 2)) for b in combo])
+        same = float(np.std([math.log(max(b["area"], 1)) for b in combo]))  # the squares are all one size
+        if same > 0.5 or size > 1.0:                          # sizes don't match 0.5 m squares
+            continue
+        score = 4 * stretch + 0.5 * size + 1.0 * same
+        if best is None or score < best[0]:
+            best = (score, stretch, A, combo)
+    if best is None or best[1] > max_stretch:
+        return None
+    return {"A": best[2], "blobs": dict(zip(names, best[3])), "stretch": best[1]}
+
+
+def lighting_fit(blobs):
+    """QLabs lighting mixes every colour with white: seen = a * true + b. Fitted on the three squares,
+    whose true colours are known, so the photo can be turned back towards the scene's own colours."""
+    true = np.array([fs.CALIBRATION[n] for n in blobs], float).ravel()
+    seen = np.array([blobs[n]["rgb"] for n in blobs], float).ravel()
+    a, b = np.polyfit(true, seen, 1)
+    if not (0.1 < a < 1.5):
+        return 1.0, 0.0
+    return float(a), float(b)
 
 
 def pixel_to_world(masks, calib):
@@ -387,10 +456,18 @@ def fence_from_walls(blue, erode_px=0):
 def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
     """Turns the photo into what the planner takes: a no-go mask and a fence polygon in field units."""
     import cv2
-    masks = color_masks(img)
-    A = pixel_to_world(masks, calib)
+    found = locate_calibration(img, calib)
+    if found is None:
+        raise SystemExit("The three calibration squares are not all in the photo.")
+    A = found["A"]
+    a_l, b_l = lighting_fit(found["blobs"])                   # undo the washed-out lighting
+    clean = np.clip((img.astype(float) / 255.0 - b_l) / a_l, 0, 1)
+    masks = color_masks((clean * 255).astype(np.uint8))
     keep = np.zeros(img.shape[:2], np.uint8)                  # only look inside the calibration square
     cv2.fillPoly(keep, [np.round(field_box_px(A, calib)).astype(np.int32)], 1)
+    for blob in found["blobs"].values():                      # and not at the squares themselves
+        x0, y0, w, hh = blob["box"]
+        keep[max(0, y0 - 4):y0 + hh + 4, max(0, x0 - 4):x0 + w + 4] = 0
     for name in ("red", "blue"):
         masks[name] = masks[name] & keep.astype(bool)
     m_per_px = math.sqrt(abs(np.linalg.det(A[:, :2])))

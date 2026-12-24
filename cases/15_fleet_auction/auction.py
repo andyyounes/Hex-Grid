@@ -561,7 +561,7 @@ def main():
                     alts = [co.ALT0 + co.DALT * d for d in range(k)]
                     live, start = None, None
                     if live_plan:                    # the scout photographs and plans in this run
-                        pads = co.pads_for((0.0, 0.0), k)
+                        pads = fs.clear_pads(field, a.scale, co.pads_for((0.0, 0.0), k))   # off trees and houses
                         fleet = make_fleet(a.backend, field, a.scale, pads, a.camera, a.time_scale)
                         fs.place_calibration(fleet.qlabs, field, a.scale)
                         live = LiveView(fleet, a.live) if a.live != "none" else None
@@ -572,6 +572,8 @@ def main():
                     else:
                         base = plan["missions"][0]["points"][0][:2]
                         pads = co.pads_for(base, k)
+                        if a.backend.startswith("qlabs"):
+                            pads = fs.clear_pads(field, a.scale, pads)
                         fleet = make_fleet(a.backend, field, a.scale, pads, a.camera, a.time_scale)
                         if a.backend == "qlabs" and a.live != "none":
                             live = LiveView(fleet, a.live)
