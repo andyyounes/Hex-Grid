@@ -50,27 +50,30 @@ After every run the trajectory is drawn in `out/<backend>/charts/`: from above o
 |---|---|---|
 | no-go hexagons found in the photo (trees and lakes) | 29 of 29 | 61 of 61 |
 | buildings found in the photo | 3 of 3 | 3 of 3 |
-| fence overlap with the real fence (IoU), after the 0.12 m margin | 96.3% | 96.3% |
-| waypoints outside the real fence | 0 of 316 | 0 of 614 |
+| fence overlap with the real fence (IoU), after the 0.12 m margin | 96.4% | 96.3% |
+| photo stops outside the real fence, or closer to it than 0.3 m | 0 of 209 | 0 of 355 |
+| closest photo stop to the real fence | 0.38 m | 0.50 m |
 | photo resolution | 2.4 cm per pixel | 3.1 cm per pixel |
-| hexagons planned on site | 228 | 382 |
+| hexagons planned on site | 210 | 356 |
 | hexagons planned from the prepared field (cases 1 and 2) | 235 | 404 |
-| battery flights (20% reserve) | 8 | 14 |
-| planning time (segmentation + placement search + tours) | 37 s | 59 s |
+| battery flights (20% reserve) | 7 | 13 |
+| planning time (segmentation + placement search + tours) | 52 s | 85 s |
 
-All flights finished with no collisions. The overlap is below 100% on purpose, since the margin pulls the fence in. The margin, the lakes (water spreads a little past its hexagons) and the 3 buildings cost 7 hexagons on the test field and 22 on the real field, against the prepared field. Without it, planning on site found a few more hexagons than the prepared field (244 and 412), because the QLabs no-go blocks are discs that cover 82% of their hexagon, but some of those waypoints were just outside the fence.
+All flights finished with no collisions. The overlap is below 100% on purpose, since the margin pulls the fence in.
+
+**A hexagon whose centre is on or near the fence counts as no-go.** A centre has to be at least 0.3 m inside the fence (`--fence-clearance`): about the QDrone 2's half-width plus how far it drifts while it holds a photo. Otherwise the drone would hover with its arms over the fence to take that photo. The rule is applied on top of the 0.12 m margin, because the fence found in the photo comes out a few centimetres larger than the real one. With it, the closest photo stop is 0.38 m from the real fence on the test field and 0.50 m on the real field. The rule, the lakes (water spreads a little past its hexagons) and the 3 buildings cost 25 hexagons on the test field and 48 on the real field, against the prepared field. Without the 0.12 m margin, planning on site found a few more hexagons than the prepared field (244 and 412), because the QLabs no-go blocks are discs that cover 82% of their hexagon, but some of those waypoints were just outside the fence.
 
 Which tour and which way of making flights won (energy $E$ in field units, lower is better):
 
 | | Test field | Real field |
 |---|---|---|
-| tour: nearest neighbour | 1183 | 1938 |
-| tour: lawnmower | **1097** | **1855** |
-| tour: spiral, outer to inner | 1146 | 1948 |
-| flights: lawnmower tour cut into battery pieces | **8 flights, E = 1296** | **14 flights, E = 2464** |
-| flights: pie slices around the base | 8 flights, E = 1389 | 15 flights, E = 2554 |
+| tour: nearest neighbour | 1029 | 1858 |
+| tour: lawnmower | **990** | **1755** |
+| tour: spiral, outer to inner | 1038 | 1797 |
+| flights: lawnmower tour cut into battery pieces | **7 flights, E = 1148** | 14 flights, E = 2186 |
+| flights: pie slices around the base | 7 flights, E = 1256 | **13 flights, E = 2301** |
 
-The spiral turns less at the corners but makes longer moves between rings, so the lawnmower stays best on both fields. Pie slices keep each flight compact, but slices far from the base waste battery on the way out and back, so they need more energy and, on the real field, one more flight.
+The spiral turns less at the corners but makes longer moves between rings, so the lawnmower stays best on both fields. Pie slices keep each flight compact, but slices far from the base waste battery on the way out and back, so they need more energy. On the real field they still need one flight fewer (13 instead of 14), and the planner takes the fewest flights first, so pie slices win there.
 
 ![Trajectory from above](out/simulate/charts/trajectory_test_field_1_top.png)
 

@@ -15,7 +15,7 @@ In the simulation the drones' messages are counted, not sent: everything runs in
 
 ## How the flights are shared
 
-Four ways are compared on the case 14 plans (228 hexagons in 8 flights on the test field, 382 in 14 on the real field; the base hexagon is the take-off point, so 227 and 381 photo stops):
+Four ways are compared on the case 14 plans (210 hexagons in 7 flights on the test field, 356 in 13 on the real field; the base hexagon is the take-off point, so 209 and 355 photo stops):
 
 | | who decides | how |
 |---|---|---|
@@ -57,18 +57,18 @@ The scout comes down straight above its pad from survey height, so rule 1 covers
 
 | | test field, no fault | test field, drone 2 fault | real field, no fault | real field, drone 2 fault |
 |---|---|---|---|---|
-| zones (50/50 split) | 7.7 min | 201 of 227 hexagons, 7.7 min | **13.0 min** | 315 of 381, 13.0 min |
-| central (LPT) | **7.5 min** | 169 of 227, 7.5 min | 13.1 min | 314 of 381, 13.1 min |
-| auction | 8.1 min, 48 messages | **227 of 227, 9.7 min**, 54 messages | 13.4 min, 84 messages | **381 of 381, 16.1 min**, 92 messages |
-| zones + auction | 7.7 min, 0 messages | **227 of 227, 9.8 min**, 6 messages | **13.0 min**, 0 messages | **381 of 381, 17.1 min**, 8 messages |
+| zones (50/50 split) | **6.6 min** | 176 of 209 hexagons, 6.2 min | 12.2 min | 274 of 355, 10.0 min |
+| central (LPT) | 6.8 min | 176 of 209, 6.2 min | **12.0 min** | 293 of 355, 12.0 min |
+| auction | 7.1 min, 42 messages | **209 of 209, 8.9 min**, 48 messages | 12.2 min, 78 messages | **355 of 355, 14.3 min**, 86 messages |
+| zones + auction | **6.6 min**, 0 messages | **209 of 209, 8.7 min**, 6 messages | 12.2 min, 0 messages | **355 of 355, 14.2 min**, 8 messages |
 
-With two drones a fault hurts more: zones keep 160 of 227 and 283 of 381 hexagons and LPT 159 and 278, while the auction (16.6 and 27.8 min) and zones + auction (16.3 and 28.3 min) photograph all of them.
+With two drones a fault hurts more: zones keep 140 of 209 and 245 of 355 hexagons and LPT 149 and 247, while the auction (14.0 and 23.2 min) and zones + auction (14.7 and 24.7 min) photograph all of them.
 
-* With no fault, all four are within 0.6 min of each other. Zones + auction is as fast as zones, needs no messages at all, and keeps each drone in its own piece of the field.
+* With no fault, all four are within 0.5 min of each other. Zones + auction is as fast as zones, needs no messages at all, and keeps each drone in its own piece of the field.
 * With a fault, only the two plans with an auction still photograph every hexagon. They take longer because the other drones do drone 2's work too, instead of skipping it.
-* The pure auction is a little faster after a fault (the work was spread more evenly to start with), but it sends 48 to 92 messages and its drones fly all over the field. Zones + auction needs only the messages for the one re-auction.
+* Zones + auction matches or beats the pure auction after a fault with three drones (8.7 against 8.9 min, 14.2 against 14.3 min), with 6 to 8 messages instead of 48 to 86, and its drones stay in their own zones. With two drones the pure auction is a little faster after a fault, because it spread the work more evenly to start with.
 
-More drones isn't always faster: with 7 drones on the test field the mission takes 9.0 min, longer than with 3, because there are only 8 flights to share and the climbs to the higher flying heights (up to 7.5 m) and the waits for clear air above the pads cost more than the extra drones save.
+More drones isn't always faster: there are only 7 flights on the test field and 13 on the real field to share, and each extra drone flies one layer higher (1 m per drone) and waits for clear air above the pads.
 
 ![Test field schedule with a fault](out/kinematic/charts/fault_schedule_test_field_4_zones_auction.png)
 

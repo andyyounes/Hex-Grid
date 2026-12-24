@@ -250,8 +250,8 @@ def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.
         shape("cube", [0.0, ry, 0.006], [0, 0, 0], [4 * a + 12, 1.4, 0.012], [0.18, 0.18, 0.2], False)
         for k in range(-int(2 * a + 5), int(2 * a + 6), 2):
             shape("cube", [float(k), ry, 0.013], [0, 0, 0], [0.9, 0.08, 0.004], [0.95, 0.95, 0.9], False)
-        for k, (ang, dist, h) in enumerate([(1.9, 11, 5.0), (2.4, 13, 6.5), (2.9, 12, 4.5), (0.9, 14, 6.0),
-                                             (0.4, 12, 4.0), (3.6, 13, 5.5)]):                         # mountains
+        for k, (ang, dist, h) in enumerate([(1.9, 24, 3.0), (2.4, 27, 4.0), (2.9, 25, 2.8), (0.9, 28, 3.6),
+                                             (0.4, 25, 2.5), (3.6, 26, 3.4)]):     # low mountains, far off
             mx, my = (a + dist) * math.cos(ang), (a + dist) * math.sin(ang)
             shape("cone", [mx, my, h / 2], [0, 0, 0], [h * 1.6, h * 1.6, h], [0.4, 0.37, 0.33], True)
             shape("cone", [mx, my, h * 0.85], [0, 0, 0], [h * 0.48, h * 0.48, h * 0.3], [0.95, 0.95, 0.97], False)

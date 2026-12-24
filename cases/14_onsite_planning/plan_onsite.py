@@ -323,22 +323,37 @@ def calibration_candidates(rgb, keep=15):
     up to `keep` blobs per colour and locate_calibration picks the three that fit together."""
     import cv2
     h, s, v = hsv(rgb)
-    tinted = (s > 0.12) & (v > 0.35)
-    hue = {"cyan": (h > 170) & (h < 200), "magenta": (h > 280) & (h < 335), "yellow": (h > 40) & (h < 72)}
+    tinted = (s > 0.12) & (v > 0.12)
+    # wide hue windows: coloured light (dusk) shifts hues; the shape and size test picks the right blobs
+    hue = {"cyan": (h > 150) & (h < 205), "magenta": (h > 270) & (h < 345), "yellow": (h > 30) & (h < 75)}
     out = {}
     for name, m in hue.items():
-        n, lab, stats, cent = cv2.connectedComponentsWithStats((tinted & m).astype(np.uint8), 8)
         blobs = []
+        for s_min in (0.12, 0.3, 0.5, 0.7):              # a square is the most saturated thing of its hue, so a
+            mm = m & tinted & (s > s_min)                 # higher threshold splits it from tinted grass or water
+            blobs += _square_blobs(rgb, mm, cv2)
+        uniq = []
+        for b_ in sorted(blobs, key=lambda b_: -b_["area"]):
+            if all(math.dist(b_["c"], u["c"]) > 2 for u in uniq):
+                uniq.append(b_)
+        out[name] = uniq[:keep]
+    return out
+
+
+def _square_blobs(rgb, mask, cv2):
+    n, lab, stats, cent = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    blobs = []
+    if True:
         for k in range(1, n):
             area = int(stats[k, cv2.CC_STAT_AREA])
             w, hh = stats[k, cv2.CC_STAT_WIDTH], stats[k, cv2.CC_STAT_HEIGHT]
             if area < 3 or max(w, hh) > 3 * min(w, hh) + 2 or area < 0.4 * w * hh:
                 continue                                      # not square-ish
-            pix = rgb[lab == k].astype(float) / 255.0
-            blobs.append({"c": cent[k], "area": area, "rgb": pix.mean(axis=0),
-                          "box": (stats[k, 0], stats[k, 1], w, hh)})
-        out[name] = sorted(blobs, key=lambda b: -b["area"])[:keep]
-    return out
+            x0, y0 = stats[k, 0], stats[k, 1]
+            sub = lab[y0:y0 + hh, x0:x0 + w] == k
+            pix = rgb[y0:y0 + hh, x0:x0 + w][sub].astype(float) / 255.0
+            blobs.append({"c": cent[k], "area": area, "rgb": pix.mean(axis=0), "box": (x0, y0, w, hh)})
+    return sorted(blobs, key=lambda b: -b["area"])[:40]
 
 
 def locate_calibration(rgb, calib, max_stretch=0.1):
@@ -375,15 +390,26 @@ def locate_calibration(rgb, calib, max_stretch=0.1):
     return {"A": best[2], "blobs": dict(zip(names, best[3])), "stretch": best[1]}
 
 
-def lighting_fit(blobs):
-    """QLabs lighting mixes every colour with white: seen = a * true + b. Fitted on the three squares,
-    whose true colours are known, so the photo can be turned back towards the scene's own colours."""
-    true = np.array([fs.CALIBRATION[n] for n in blobs], float).ravel()
-    seen = np.array([blobs[n]["rgb"] for n in blobs], float).ravel()
-    a, b = np.polyfit(true, seen, 1)
-    if not (0.1 < a < 1.5):
-        return 1.0, 0.0
-    return float(a), float(b)
+def lighting_fit(blobs, extra=()):
+    """The light changes every colour channel by a gain and an offset: seen_c = a_c * true_c + b_c (QLabs mixes
+    in white; dusk dims and tints). Fitted per channel on the three squares, whose true colours are known, so
+    the photo can be turned back towards the scene's own colours. Returns arrays a, b (one per channel)."""
+    true = np.array([fs.CALIBRATION[n] for n in blobs] + [t for t, _ in extra], float)
+    seen = np.array([blobs[n]["rgb"] for n in blobs] + [s for _, s in extra], float)
+    use = np.ones(len(true), bool)
+    for _ in range(2):                                         # drop a reference that doesn't fit (glare on it)
+        fit = [np.polyfit(true[use, c], seen[use, c], 1) for c in range(3)]
+        res = np.abs(np.stack([np.polyval(fit[c], true[:, c]) - seen[:, c] for c in range(3)], 1)).max(1)
+        worst = int(np.argmax(np.where(use, res, -1)))
+        if res[worst] < 0.06 or use.sum() <= 3:
+            break
+        use[worst] = False
+    a, b = np.ones(3), np.zeros(3)
+    for c in range(3):
+        ac, bc = fit[c]
+        if 0.05 < ac < 1.5:
+            a[c], b[c] = ac, bc
+    return a, b
 
 
 def pixel_to_world(masks, calib):
@@ -455,14 +481,31 @@ def fence_from_walls(blue, erode_px=0):
 
 def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
     """Turns the photo into what the planner takes: a no-go mask and a fence polygon in field units."""
+    masks, A = photo_masks(img, calib)
+    return inputs_from_masks(masks, A, scale, margin_m, fence_margin_m)
+
+
+def photo_masks(img, calib):
+    """No-go ("red") and fence ("blue") pixels of one photo, inside the calibration square, the pixel-to-metre
+    map A, and "glare": washed-out pixels where the photo can't tell anything."""
     import cv2
     found = locate_calibration(img, calib)
     if found is None:
         raise SystemExit("The three calibration squares are not all in the photo.")
     A = found["A"]
-    a_l, b_l = lighting_fit(found["blobs"])                   # undo the washed-out lighting
-    clean = np.clip((img.astype(float) / 255.0 - b_l) / a_l, 0, 1)
-    masks = color_masks((clean * 255).astype(np.uint8))
+    h_, s_, v_ = hsv(img)
+    washed = (v_ > 0.86) & (s_ < 0.16)
+    fit_on = {}
+    for name, blob in found["blobs"].items():                 # a square caught in glare can't measure the light
+        x0, y0, w, hh = blob["box"]
+        win = washed[max(0, y0 - 3):y0 + hh + 3, max(0, x0 - 3):x0 + w + 3]
+        if win.size == 0 or win.mean() < 0.3:
+            fit_on[name] = blob
+    a_l, b_l = lighting_fit(fit_on if len(fit_on) >= 2 else found["blobs"])   # undo the light
+    clean = (np.clip((img.astype(float) / 255.0 - b_l) / a_l, 0, 1) * 255).astype(np.uint8)
+    if float(np.min(a_l)) < 0.5 and float(np.max(b_l)) < 0.3:   # dark photo: undoing the light also blows up the
+        clean = cv2.medianBlur(clean, 5)                      # sensor noise, so smooth it first
+    masks = color_masks(clean)
     keep = np.zeros(img.shape[:2], np.uint8)                  # only look inside the calibration square
     cv2.fillPoly(keep, [np.round(field_box_px(A, calib)).astype(np.int32)], 1)
     for blob in found["blobs"].values():                      # and not at the squares themselves
@@ -470,6 +513,15 @@ def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
         keep[max(0, y0 - 4):y0 + hh + 4, max(0, x0 - 4):x0 + w + 4] = 0
     for name in ("red", "blue"):
         masks[name] = masks[name] & keep.astype(bool)
+    masks["glare"] = cv2.dilate(washed.astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+    return masks, A
+
+
+def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=0.12):
+    """Planner inputs from no-go and fence pixels and the pixel-to-metre map A (one photo, or several merged)."""
+    import cv2
+    masks = dict(masks)
+    shape = masks["red"].shape
     m_per_px = math.sqrt(abs(np.linalg.det(A[:, :2])))
     masks["blue"] = wall_pixels(masks["blue"])
     poly_px, inside = fence_from_walls(masks["blue"], erode_px=fence_margin_m / m_per_px)
@@ -488,13 +540,39 @@ def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
     Ai = inverse(A)
     u, v = apply(Ai, wx, wy)
     ui, vi = np.round(u).astype(int), np.round(v).astype(int)
-    ok = (ui >= 0) & (ui < img.shape[1]) & (vi >= 0) & (vi < img.shape[0])
+    ok = (ui >= 0) & (ui < shape[1]) & (vi >= 0) & (vi < shape[0])
     mask = np.zeros((n, n), bool)
     mask[ok] = red[vi[ok], ui[ok]]
     fence_x = np.r_[(fx_m - origin[0]) / scale, (fx_m[0] - origin[0]) / scale]
     fence_y = np.r_[(fy_m - origin[1]) / scale, (fy_m[0] - origin[1]) / scale]
+    # the photo's fence comes out a few cm too big (hence fence_margin_m), so the clearance is added on top
+    pfx, pfy = shrink_polygon(fence_x, fence_y, FENCE_CLEARANCE_M / scale, field_size)
     return {"mask": mask, "fence_x": fence_x, "fence_y": fence_y, "origin": origin, "field_size": field_size,
-            "A": A, "masks": masks, "poly_px": poly_px}
+            "A": A, "masks": masks, "poly_px": poly_px, "plan_fence_x": pfx, "plan_fence_y": pfy}
+
+
+FENCE_CLEARANCE_M = 0.3     # a hexagon centre must be this far inside the fence, or the hexagon counts as no-go:
+                            # about the QDrone 2's half-width plus how far it drifts while it holds a photo
+
+
+def shrink_polygon(fx, fy, d_units, field_size):
+    """The fence polygon moved inwards by d field units (raster erosion at 1/10 unit)."""
+    import cv2
+    if d_units <= 0:
+        return np.asarray(fx), np.asarray(fy)
+    ppu = hp.pixels_per_unit
+    n = int(field_size * ppu) + 2
+    img = np.zeros((n, n), np.uint8)
+    cv2.fillPoly(img, [np.round(np.stack([np.asarray(fx) * ppu, (field_size - np.asarray(fy)) * ppu], 1)).astype(np.int32)], 1)
+    k = 2 * int(round(d_units * ppu)) + 1
+    img = cv2.erode(img, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+    cs, _ = cv2.findContours(img, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    if not cs:
+        return np.asarray(fx), np.asarray(fy)
+    c = max(cs, key=cv2.contourArea)
+    c = cv2.approxPolyDP(c, 0.004 * cv2.arcLength(c, True), True)[:, 0, :].astype(float)
+    x, y = c[:, 0] / ppu, field_size - c[:, 1] / ppu
+    return np.r_[x, x[0]], np.r_[y, y[0]]
 
 
 # --------------------------------------------------------------------------- 4. plan
@@ -683,6 +761,26 @@ def flights_for_drone(p, origin, scale):
 
 # --------------------------------------------------------------------------- checks against the truth
 
+def fence_clearance(field, scale, missions):
+    """How far the planned photo stops are from the real fence: the closest one, and how many are outside it or
+    closer than FENCE_CLEARANCE_M."""
+    edges, _, _ = fs.field_geometry(field, scale)
+    fx = np.array([e[0][0] for e in edges] + [edges[0][0][0]])
+    fy = np.array([e[0][1] for e in edges] + [edges[0][0][1]])
+    pts = np.array([q[:2] for m in missions for q in m["points"] if q[2]])
+    if not len(pts):
+        return {}
+    d = np.full(len(pts), np.inf)
+    for (x0, y0), (x1, y1) in edges:
+        dx, dy = x1 - x0, y1 - y0
+        t = np.clip(((pts[:, 0] - x0) * dx + (pts[:, 1] - y0) * dy) / max(dx * dx + dy * dy, 1e-12), 0, 1)
+        d = np.minimum(d, np.hypot(pts[:, 0] - x0 - t * dx, pts[:, 1] - y0 - t * dy))
+    inside = hp.points_in_polygon(pts[:, 0], pts[:, 1], fx, fy)
+    return {"photo_stops": int(len(pts)), "outside_fence": int((~inside).sum()),
+            "closer_than_clearance": int((inside & (d < FENCE_CLEARANCE_M)).sum()),
+            "closest_m": round(float(np.min(np.where(inside, d, -d))), 3), "clearance_m": FENCE_CLEARANCE_M}
+
+
 def check(field, scale, inp):
     """How well the photo matched the scene: no-go blocks found, fence overlap (IoU)."""
     edges, cells, r = fs.field_geometry(field, scale)
@@ -830,6 +928,7 @@ def plot_trajectory(trace, p, inp, scale, out_dir, field):
 # --------------------------------------------------------------------------- main
 
 def main():
+    global FENCE_CLEARANCE_M
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", choices=["simulate", "qlabs", "qlabs-shape"], default="simulate")
     ap.add_argument("--field", choices=["test_field", "real_field"], default="test_field",
@@ -850,10 +949,12 @@ def main():
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drone flies (on by default in QLabs)")
     ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
+    ap.add_argument("--fence-clearance", type=float, default=FENCE_CLEARANCE_M,
+                    help="a hexagon centre closer than this to the fence (m) counts as no-go")
     ap.add_argument("--survey", choices=["drone", "camera"], default="drone",
                     help="qlabs: who takes the overview photo, the QDrone 2 climbing above the field or a camera up there")
     a = ap.parse_args()
-    fs.BUILDINGS = a.buildings
+    fs.BUILDINGS, FENCE_CLEARANCE_M = a.buildings, a.fence_clearance
     out_dir = os.path.join(HERE, "out", a.backend)
     os.makedirs(out_dir, exist_ok=True)
 
@@ -904,7 +1005,7 @@ def main():
             box["inp"] = build_planner_inputs(img, calib, a.scale)
             i_ = box["inp"]
             view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
-            box["p"] = plan(i_["mask"], i_["fence_x"], i_["fence_y"], a.budget, a.battery, view=view)
+            box["p"] = plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], a.budget, a.battery, view=view)
         except Exception as e:
             box["error"] = e
 
@@ -933,6 +1034,7 @@ def main():
               "tours_compared": p["tours_compared"], "flight_method": p["flight_method"],
               "flights_compared": p["compare"],
               "placement": p["graph"]["placement"], "origin_m": [float(c) for c in inp["origin"]]}
+    result["fence_clearance"] = fence_clearance(a.field, a.scale, flights_for_drone(p, inp["origin"], a.scale))
     print(json.dumps(result, indent=1))
     figures(img, inp, p, a.scale, out_dir, a.field, result)
     missions = flights_for_drone(p, inp["origin"], a.scale)

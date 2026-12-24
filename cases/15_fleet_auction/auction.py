@@ -226,7 +226,7 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
             view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
             near = ((np.mean([q[0] for q in pads]) - i_["origin"][0]) / scale,       # base next to the pads
                     (np.mean([q[1] for q in pads]) - i_["origin"][1]) / scale)
-            box["p"] = po.plan(i_["mask"], i_["fence_x"], i_["fence_y"], budget, battery, base_near=near,
+            box["p"] = po.plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], budget, battery, base_near=near,
                                view=view)
         except Exception as e:
             box["error"] = e
@@ -255,6 +255,7 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
     except Exception as e:
         print(f"could not draw the plan: {e}")
     result["missions"] = po.flights_for_drone(p, inp["origin"], scale)
+    result["fence_clearance"] = po.fence_clearance(field, scale, result["missions"])
     result.update(po.hex_layers(p, inp["origin"], scale))
     with open(os.path.join(out_dir, f"plan_{field}.json"), "w") as f:
         json.dump(result, f)
@@ -292,8 +293,10 @@ def return_pilot(pos, pad, alt, speed):
 
 
 def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=None, fail_at=0.4,
-        survey=True, survey_height=16.0, start=None, live=None, live_map=None):
-    """Fly the whole mission. Returns the measures and the record of who flew what."""
+        survey=True, survey_height=16.0, start=None, live=None, live_map=None, scenario=None):
+    """Fly the whole mission. Returns the measures and the record of who flew what.
+    `scenario` (case 17) can hook in: when the plan is shared, when a drone lands, at every step, and when a
+    broken drone's work goes to auction."""
     base = tasks[0]["points"][0][:2]
     centre = tuple(np.mean([p[:2] for t in tasks for p in t["points"] if p[2]], axis=0))
     drones = [Drone(i, pads[i], alts[i]) for i in range(k)]
@@ -328,6 +331,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             drones[d].queue = list(q[d])
         events.append({"t": round(t, 1), "what": f"plan shared, flights shared out by {method}",
                        "queues": [list(map(int, qq)) for qq in q]})
+        if scenario is not None:
+            scenario.on_shared(ctx, t)
 
     def projected_free(d, t):
         dr = drones[d]
@@ -360,15 +365,18 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
               "xy": [round(float(pos[0]), 3), round(float(pos[1]), 3)],
               "unfinished_hexagons": len(lost), "unfinished_flights": [tasks[i]["name"] for i in left]}
         if method in ("auction", "zones+auction") and left:
-            alive = [d.i for d in drones if d.alive]
-            free = {d: projected_free(d, t) for d in alive}
-            rlog = []
-            won, m, _ = auction(left, alive, free, dur, rlog, round0=len(auction_log))
-            messages += m + (len(drones) - 1)               # + the fault broadcast
-            auction_log.extend(rlog)
-            for r in rlog:
-                drones[r["winner"]].queue.append(r["task"])
-            ev["reauction"] = {tasks[i]["name"]: f"drone {won[i] + 1}" for i in left}
+            if scenario is not None and hasattr(scenario, "reauction"):
+                won = scenario.reauction(ctx, left, dr, t)
+            else:
+                alive = [d.i for d in drones if d.alive]
+                free = {d: projected_free(d, t) for d in alive}
+                rlog = []
+                won, m, _ = auction(left, alive, free, dur, rlog, round0=len(auction_log))
+                messages += m + (len(drones) - 1)               # + the fault broadcast
+                auction_log.extend(rlog)
+                for r in rlog:
+                    drones[r["winner"]].queue.append(r["task"])
+            ev["reauction"] = {tasks[i]["name"]: f"drone {won[i] + 1}" for i in left if i in won}
         events.append(ev)
 
     def in_transit(dr):
@@ -407,6 +415,22 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                 return True
         return False
 
+    def add_messages(n):
+        nonlocal messages
+        messages += n
+
+    def new_task(name, points, nodes):
+        tid = max(tasks) + 1
+        tasks[tid] = {"id": tid, "name": name, "points": points, "nodes": nodes, "of": tid}
+        dur[tid] = [times(tasks[tid], pads[d], alts[d]) for d in range(k)]
+        return tid
+
+    import types
+    ctx = types.SimpleNamespace(drones=drones, tasks=tasks, dur=dur, visited=visited, owner=owner, events=events,
+                                pads=pads, alts=alts, k=k, speed=speed, hover=hover, fleet=fleet, plan=plan,
+                                fault=lambda dr, t, p: fault(dr, t, p), projected_free=lambda d, t: projected_free(d, t),
+                                add_messages=add_messages, new_task=new_task, auction_log=auction_log,
+                                live_map=live_map, all_hexes=all_hexes, pos=None)
     for dr in drones:
         dr.committed, dr.phase = False, None
     pos = [np.array([*pads[d], 0.0]) for d in range(k)]
@@ -431,9 +455,10 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                         fail_time = t + fail_at * (projected_free(fail, t) - SWAP - t)
                 elif isinstance(dr.task, int):
                     dr.flown.append((dr.task, dr.started, t))
-                    dr.ready_at = t + SWAP
+                    dr.ready_at = scenario.on_landed(ctx, dr, t) if scenario is not None else t + SWAP
                 dr.pilot, dr.task = None, None
-            if dr.pilot is None and dr.alive and shared and dr.queue and t >= dr.ready_at:
+            if dr.pilot is None and dr.alive and shared and dr.queue and t >= dr.ready_at and \
+                    (scenario is None or scenario.may_take_off(ctx, dr, t)):
                 dr.task = dr.queue.pop(0)
                 dr.pilot = qm.Pilot(tasks[dr.task]["points"], dr.alt, speed, hover, pad=dr.pad, dt=DT)
                 dr.started, dr.last_i = t, 0
@@ -462,8 +487,13 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                 holds += 1
             elif in_transit(dr) and np.linalg.norm(v) > 1e-3:
                 dr.committed = True                         # the column is clear: go straight up or down
+            if scenario is not None:                        # e.g. wind pushing the drone
+                v = scenario.disturb(ctx, dr, v, pos[d])
             pos[d], yaw[d], vel[d], hit = fleet.step(d, qm.to_body(v, yaw[d]))
             hits += int(hit)
+        if scenario is not None:
+            ctx.pos = pos
+            scenario.step(ctx, t)
         for i in range(k):
             for j in range(i + 1, k):
                 if pos[i][2] > 0.1 or pos[j][2] > 0.1:
@@ -471,7 +501,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                     if math.hypot(*(pos[i][:2] - pos[j][:2])) < co.D_SAFE and abs(pos[i][2] - pos[j][2]) < co.H_SAFE:
                         too_close += 1
         if live is not None or live_map is not None:
-            status = [("out of action" if not dr.alive and dr.pilot is None else
+            status = [(scenario.status(ctx, dr, t) if scenario is not None and scenario.status(ctx, dr, t) else
+                       "out of action" if not dr.alive and dr.pilot is None else
                        "survey" if dr.task == "survey" else
                        "returning (fault)" if dr.task == "return" else
                        tasks[dr.task]["name"] if isinstance(dr.task, int) else
@@ -486,7 +517,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
         t += DT
         if fleet.realtime:
             time.sleep(max(0.0, DT / getattr(fleet, "time_scale", 1.0) - (time.time() - tick)))
-        busy = any(dr.pilot is not None for dr in drones) or any(dr.queue and dr.alive for dr in drones)
+        busy = any(dr.pilot is not None for dr in drones) or any(dr.queue and dr.alive for dr in drones) or \
+            (scenario is not None and scenario.busy(ctx, t))
         if shared and not busy:
             break
         if t > 4 * 3600:
@@ -504,7 +536,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             "points": {int(n): [round(x, 3), round(y, 3)] for tk in tasks.values()
                        for n, (x, y, h) in zip(tk["nodes"], tk["points"]) if h},
             "pads": [list(p) for p in pads], "alts": alts, "log": log,
-            "rotation": plan.get("placement", {}).get("rotation", 0.0)}
+            "rotation": plan.get("placement", {}).get("rotation", 0.0),
+            "scenario": scenario.summary(ctx) if scenario is not None else None}
 
 
 # --------------------------------------------------------------------------- main
@@ -536,13 +569,15 @@ def main():
                     help="qlabs: window with every drone's camera side by side")
     ap.add_argument("--plan-view", choices=["on", "off"], default="on",
                     help="qlabs: window that shows the scout's plan being made, step by step")
+    ap.add_argument("--fence-clearance", type=float, default=0.3,
+                    help="a hexagon centre closer than this to the fence (m) counts as no-go")
     ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drones fly (on by default in QLabs)")
     ap.add_argument("--saved-plan", action="store_true",
                     help="qlabs: use case 14's saved plan instead of a new photo and plan by the scout")
     a = ap.parse_args()
-    fs.BUILDINGS = a.buildings
+    fs.BUILDINGS, po.FENCE_CLEARANCE_M = a.buildings, a.fence_clearance
     fields = ["test_field", "real_field"] if a.field == "both" else [a.field]
     methods = ["zones", "lpt", "auction", "zones+auction"] if a.method == "all" else [a.method]
     counts = [a.drones] if a.drones else [2, 3]

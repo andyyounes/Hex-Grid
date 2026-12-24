@@ -41,6 +41,8 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/13_multi_drone`](cases/13_multi_drone) | 2 to 4 QDrones flying the flights at once, kept apart by planned departure times and height layers |
 | [`cases/14_onsite_planning`](cases/14_onsite_planning) | planning on site in a farm scene (grass, wooden fence, trees and lakes as no-go, buildings, roads, mountains): the drone climbs, takes one overview photo, segments it, plans while it hovers with a planning window (lawnmower, spiral and nearest-neighbour tours compared), then flies with a live map |
 | [`cases/15_fleet_auction`](cases/15_fleet_auction) | several drones: the scout photographs and plans, each drone gets its own zone, they keep apart by height and clear climb columns, and the others take over a broken drone's work by auction |
+| [`cases/16_charging`](cases/16_charging) | charging on the pads instead of battery swaps, with fewer chargers than drones: charge only what the next flight needs, and book flights and chargers together |
+| [`cases/17_scenarios`](cases/17_scenarios) | seven scenarios and how the drones coordinate: a tractor crossing the field, a radio shadow, one charger for five drones, rising wind, a tired battery, hotspots first, and dusk with sun glare |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -69,6 +71,9 @@ python cases/13_multi_drone/plot_fleet.py
 python cases/14_onsite_planning/plan_onsite.py            # plan from one overview photo, then fly
 python cases/15_fleet_auction/auction.py                  # share the flights by auction, with and without a fault
 python cases/15_fleet_auction/plot_auction.py
+python cases/16_charging/charging.py                       # charging, fewer chargers than drones
+python cases/17_scenarios/scenarios.py                     # the seven scenarios, baseline against coordinated
+python cases/17_scenarios/plot_scenarios.py
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
 ```
@@ -303,18 +308,21 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
   - [x] Fly the real QDrone 2 in QLabs on my computer, with a photo at every hexagon centre and its cameras shown live
   - [ ] Fly every flight in QLabs and fit the QDrone 2's own turn cost (`analyse.py --backend qlabs`), retuning the PID if needed
   - [ ] Rerun case 4 with that turn cost if it differs from 2
-  - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
+  - [x] Emergency stops with the stand-in drones ([case 17](cases/17_scenarios), battery): a point-of-no-return check returns the drone to its pad, where a fixed 20% reserve left it landing in the field
+  - [ ] Emergency stops in QLabs (`scenarios.py --scenario battery --backend qlabs`)
 - [x] **Planning on site** ([case 14](cases/14_onsite_planning)): the drone climbs until it sees the whole field, takes one overview photo, segments it (29 of 29 and 61 of 61 no-go blocks found, no waypoint outside the real fence), plans while it hovers, then flies on; a live map shows the drone and the photographed hexagons while it flies, and every run draws its trajectory from above, in 3D and height over time
   - [x] Run it in QLabs on my computer: the QDrone 2 climbs and its downward camera sees all three calibration squares from 20 m
-  - [ ] Finish a full QLabs run: plan and fly from the drone's own photo
+  - [x] Finish a full QLabs run: plan and fly from the drone's own photo (on my computer: 3 drones photographed all 235 hexagons in 4.6 min, each in its own zone)
+  - [x] A hexagon whose centre is on or near the fence counts as no-go: centres at least 0.3 m inside the fence (`--fence-clearance`)
   - [ ] Use the case 2 segmentation model on the overview photo instead of colour thresholds
 - [x] **Several drones at once** ([case 13](cases/13_multi_drone)): height layers keep every pair at least 1 m apart, and three drones cover the real field in 11.3 min instead of 33.2
-  - [ ] Fly the fleet in QLabs
-  - [x] Hand a drone's remaining hexagons to the others when it has to land early ([case 15](cases/15_fleet_auction)): with an auction, every hexagon is still photographed when drone 2 breaks part-way (zones keep 201 of 227, LPT 169 of 227)
+  - [x] Fly the fleet in QLabs (3 and 6 drones on my computer)
+  - [x] Hand a drone's remaining hexagons to the others when it has to land early ([case 15](cases/15_fleet_auction)): with an auction, every hexagon is still photographed when drone 2 breaks part-way (zones keep 176 of 209, LPT 176 of 209)
 - [x] **Drones share the on-site plan** ([case 15](cases/15_fleet_auction)): in QLabs the scout takes the photo and plans live, each drone gets its own zone (zones + auction), keep apart by height and clear climb columns, and re-auction a broken drone's work; one window shows every drone's camera, and every run draws the paths
-  - [ ] Limited radio range: run full CBBA with drones that only hear their neighbours
-  - [ ] Fly the auction fleet in QLabs
-  - [ ] Recharging: model charging time on the pads (for now a battery swap counts as 30 s)
+  - [x] Limited radio range ([case 17](cases/17_scenarios), radio): the broken drone's work spreads from drone to drone and is auctioned among those that know
+  - [ ] Full CBBA with bundles, for when drones bid on several flights at once
+  - [x] Fly the auction fleet in QLabs (zones + auction)
+  - [x] Recharging ([case 16](cases/16_charging)): charging time on the pads instead of a 30 s battery swap
 - [ ] **Simulation in Gazebo** (other option)
   - [x] Choose the stack: ArduPilot SITL with Gazebo, since the mission files load in it and in QGroundControl
   - [x] Turn hexagon centres into GPS waypoints ([case 11](cases/11_mission_export))
@@ -324,9 +332,10 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [ ] Score border coverage for every placement in the border walk, not only the finalists
 - [ ] A reinforcement learning policy that reads the field image, so it carries over to new fields
 - [ ] Separate "partly no-go" from "unsure" in the no-go probability (a calibrated segmentation model)
-- [ ] Wind: legs cost more one way than the other, which turns the coverage problem into an asymmetric TSP (as in Alyassi et al.)
+- [x] Wind ([case 17](cases/17_scenarios), wind): drones measure the wind from their photo hovers, share it, and re-cut the flights nobody has started so none eats into the reserve
+- [ ] Wind as an asymmetric TSP (as in Alyassi et al.): for a closed tour in a steady wind the headwind and tailwind legs nearly cancel in time, so the energy split mattered more here
 - [ ] Hexagon size from the camera footprint (flight height and field of view)
-- [ ] Several drones sharing fewer charging pads than drones, a scheduling problem (see DClEVerNet for a learning-based approach)
+- [x] Several drones sharing fewer charging pads than drones ([case 16](cases/16_charging)): partial charging and booking flights and chargers together
 
 ## References
 
@@ -380,6 +389,9 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `cases/14_onsite_planning/plan_onsite.py` | on-site planning: overview photo, segmentation, plan, flight |
 | `cases/12_qdrone_sim/live_map.py` | live map window: drones, trails, heights and photographed hexagons while they fly |
 | `cases/15_fleet_auction/auction.py`, `plot_auction.py` | live survey and plan by the scout in QLabs; sharing flights by zones, LPT or auction; re-auction after a fault; safe climbs and landings; trajectory charts |
+| `cases/14_onsite_planning/plan_view.py` | planning window: the plan being made, step by step |
+| `cases/16_charging/charging.py` | charging policies with fewer chargers than drones |
+| `cases/17_scenarios/scenarios.py`, `plot_scenarios.py` | the scenarios (tractor, radio, charger, wind, battery, hotspots, dusk), with the stand-in drones or in QLabs, and their charts |
 | `cases/13_multi_drone/coordinate.py`, `plot_fleet.py` | several drones at once: flight sharing, departure delays, height layers, safety hold |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |
 | `demo/index.html`, `demo/template.html`, `demo/build_demo.py` | the browser demo, its source and the script that embeds the example fields |

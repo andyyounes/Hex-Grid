@@ -84,6 +84,12 @@ class LiveMap:
             if len(tr) > 1:
                 cv2.polylines(img, [np.array([self.px(q) for q in tr], np.int32)], False, BGR[i % len(BGR)], 1,
                               cv2.LINE_AA)
+        for mk in getattr(self, "markers", []):                    # scenario extras: (x, y, radius m, BGR, label)
+            x_, y_, r_, col_, lab_ = mk
+            q = self.px((x_, y_))
+            rp = max(3, int(round(r_ * self.k)))
+            cv2.circle(img, q, rp, col_, 2, cv2.LINE_AA)
+            cv2.putText(img, lab_, (q[0] + rp + 3, q[1] + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.42, col_, 1, cv2.LINE_AA)
         for i, p in enumerate(positions):
             if p is None:
                 continue

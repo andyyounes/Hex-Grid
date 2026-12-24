@@ -1,0 +1,527 @@
+{
+ "ratio": 3.0,
+ "battery": 250.0,
+ "reserve": 0.2,
+ "runs": [
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "swap",
+   "time_min": 5.41,
+   "wait_min": 0.0,
+   "charger_use": 0.0,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "full",
+   "time_min": 11.01,
+   "wait_min": 0.0,
+   "charger_use": 0.592,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "partial",
+   "time_min": 10.77,
+   "wait_min": 0.0,
+   "charger_use": 0.564,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "shortest",
+   "time_min": 10.77,
+   "wait_min": 0.0,
+   "charger_use": 0.564,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "joint",
+   "time_min": 11.32,
+   "wait_min": 0.0,
+   "charger_use": 0.537,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "full",
+   "time_min": 17.25,
+   "wait_min": 6.24,
+   "charger_use": 0.567,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "partial",
+   "time_min": 15.79,
+   "wait_min": 5.15,
+   "charger_use": 0.577,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "shortest",
+   "time_min": 15.79,
+   "wait_min": 5.15,
+   "charger_use": 0.577,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "joint",
+   "time_min": 16.47,
+   "wait_min": 5.14,
+   "charger_use": 0.554,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "full",
+   "time_min": 23.76,
+   "wait_min": 19.26,
+   "charger_use": 0.823,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "partial",
+   "time_min": 22.34,
+   "wait_min": 17.36,
+   "charger_use": 0.816,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "shortest",
+   "time_min": 22.34,
+   "wait_min": 17.36,
+   "charger_use": 0.816,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "joint",
+   "time_min": 22.34,
+   "wait_min": 16.59,
+   "charger_use": 0.816,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "swap",
+   "time_min": 4.62,
+   "wait_min": 0.0,
+   "charger_use": 0.0,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "full",
+   "time_min": 9.93,
+   "wait_min": 0.0,
+   "charger_use": 0.117,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "partial",
+   "time_min": 9.76,
+   "wait_min": 0.0,
+   "charger_use": 0.116,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "shortest",
+   "time_min": 9.76,
+   "wait_min": 0.0,
+   "charger_use": 0.116,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "joint",
+   "time_min": 10.01,
+   "wait_min": 0.0,
+   "charger_use": 0.119,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "full",
+   "time_min": 9.93,
+   "wait_min": 0.0,
+   "charger_use": 0.195,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "partial",
+   "time_min": 9.76,
+   "wait_min": 0.0,
+   "charger_use": 0.193,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "shortest",
+   "time_min": 9.76,
+   "wait_min": 0.0,
+   "charger_use": 0.193,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "joint",
+   "time_min": 10.01,
+   "wait_min": 0.0,
+   "charger_use": 0.198,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "full",
+   "time_min": 9.93,
+   "wait_min": 0.0,
+   "charger_use": 0.293,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "partial",
+   "time_min": 9.76,
+   "wait_min": 0.0,
+   "charger_use": 0.289,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "shortest",
+   "time_min": 9.76,
+   "wait_min": 0.0,
+   "charger_use": 0.289,
+   "flights": 7
+  },
+  {
+   "field": "test_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "joint",
+   "time_min": 10.01,
+   "wait_min": 0.0,
+   "charger_use": 0.297,
+   "flights": 7
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "swap",
+   "time_min": 10.6,
+   "wait_min": 0.0,
+   "charger_use": 0.0,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "full",
+   "time_min": 28.58,
+   "wait_min": 0.0,
+   "charger_use": 0.599,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "partial",
+   "time_min": 28.46,
+   "wait_min": 0.0,
+   "charger_use": 0.573,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "shortest",
+   "time_min": 28.46,
+   "wait_min": 0.0,
+   "charger_use": 0.573,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 3,
+   "policy": "joint",
+   "time_min": 28.19,
+   "wait_min": 0.0,
+   "charger_use": 0.578,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "full",
+   "time_min": 31.3,
+   "wait_min": 12.49,
+   "charger_use": 0.821,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "partial",
+   "time_min": 32.24,
+   "wait_min": 11.2,
+   "charger_use": 0.758,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "shortest",
+   "time_min": 32.24,
+   "wait_min": 11.2,
+   "charger_use": 0.758,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 2,
+   "policy": "joint",
+   "time_min": 30.17,
+   "wait_min": 10.08,
+   "charger_use": 0.811,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "full",
+   "time_min": 54.87,
+   "wait_min": 70.69,
+   "charger_use": 0.937,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "partial",
+   "time_min": 52.39,
+   "wait_min": 64.93,
+   "charger_use": 0.934,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "shortest",
+   "time_min": 54.0,
+   "wait_min": 52.13,
+   "charger_use": 0.906,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 3,
+   "pads": 1,
+   "policy": "joint",
+   "time_min": 52.36,
+   "wait_min": 42.51,
+   "charger_use": 0.934,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "swap",
+   "time_min": 6.38,
+   "wait_min": 0.0,
+   "charger_use": 0.0,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "full",
+   "time_min": 16.13,
+   "wait_min": 0.0,
+   "charger_use": 0.513,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "partial",
+   "time_min": 14.95,
+   "wait_min": 0.0,
+   "charger_use": 0.5,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "shortest",
+   "time_min": 14.95,
+   "wait_min": 0.0,
+   "charger_use": 0.5,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 5,
+   "policy": "joint",
+   "time_min": 15.27,
+   "wait_min": 0.0,
+   "charger_use": 0.49,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "full",
+   "time_min": 21.11,
+   "wait_min": 12.5,
+   "charger_use": 0.653,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "partial",
+   "time_min": 18.99,
+   "wait_min": 9.92,
+   "charger_use": 0.657,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "shortest",
+   "time_min": 18.33,
+   "wait_min": 9.49,
+   "charger_use": 0.68,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 3,
+   "policy": "joint",
+   "time_min": 17.84,
+   "wait_min": 11.91,
+   "charger_use": 0.699,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "full",
+   "time_min": 25.78,
+   "wait_min": 27.02,
+   "charger_use": 0.802,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "partial",
+   "time_min": 22.98,
+   "wait_min": 22.53,
+   "charger_use": 0.814,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "shortest",
+   "time_min": 22.9,
+   "wait_min": 25.86,
+   "charger_use": 0.817,
+   "flights": 13
+  },
+  {
+   "field": "real_field",
+   "drones": 5,
+   "pads": 2,
+   "policy": "joint",
+   "time_min": 23.1,
+   "wait_min": 28.0,
+   "charger_use": 0.81,
+   "flights": 13
+  }
+ ]
+}
