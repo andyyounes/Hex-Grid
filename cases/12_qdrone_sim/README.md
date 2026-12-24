@@ -11,6 +11,8 @@ Each flight planned in [case 4](../04_energy_turns) (lowest-energy tour, cut int
 | `qdrone_missions.py` | loads the flights, flies them in QLabs or with a stand-in drone, writes `logs/` |
 | `field_scene.py` | builds the field in the QLabs scene: fence walls, no-go blocks, base pad |
 | `controller_test.py` | P against PID: step response, wind, a whole flight |
+| `photo_map.py` | puts the QDrone 2 photos together: a contact sheet and a map with each photo on its hexagon |
+| `check_qvl.py` | lists the drone and shape classes in your installed qvl |
 | `analyse.py` | fits the flight times, draws the charts and the animation |
 | `logs/<backend>_<field>/flight_XX.json` | time, position, speed and hover flag every 0.05 s, plus the planned stops |
 | `analysis_<backend>.json`, `controller_results.json` | fitted coefficients, controller numbers |
@@ -63,9 +65,20 @@ python cases/12_qdrone_sim/qdrone_missions.py --backend qlabs-shape --field test
 | `--wind` | 0 0 | stand-in only: steady wind in m/s (x y) |
 | `--flights` | all | fly only the first N flights |
 | `--markers` | off | also put small green discs on the free hexagon centres |
-| `--camera` | overhead | QLabs view: `overhead` or `trailing` |
+| `--camera` | overhead | QLabs view to watch from: `overhead`, `trailing`, `downward` or `front` |
+| `--photos` | downward | `qlabs`: camera that photographs every hexagon centre: `downward`, `front` or `none` |
 
 The QLabs backend uses the QDrone 2 API: `spawn_id` to place the drone, `set_velocity_and_request_state` to send a velocity and read back position, yaw, velocity and collisions, `set_transform_and_dynamics` to reset it to the base before each flight, and `possess` for the camera ([QDrone 2 library](https://qlabs.quanserdocs.com/en/latest/Objects/qdrone2_library.html)). The scene uses `QLabsBasicShape` (cubes for walls, cylinders for blocks and pads).
+
+## Camera
+
+With `--backend qlabs`, the QDrone 2 takes a photo with its downward camera (640 × 480) at every hexagon centre, as soon as it has settled there and before the hover ends. Photos are saved as `photos/<field>/flight_XX/stop_NNN_hex_<hexagon>.jpg`, and `photos.json` beside them records each photo's hexagon, time, target and measured position. Then
+
+```bash
+python cases/12_qdrone_sim/photo_map.py
+```
+
+builds `photos/<field>/contact_sheet.jpg` (every photo in flight order) and `photos/<field>/photo_map.png` (each photo drawn on its own hexagon over the field). To watch through the drone's own camera while it flies, add `--camera downward` or `--camera front`.
 
 ## Controller
 

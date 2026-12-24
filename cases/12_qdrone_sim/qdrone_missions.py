@@ -67,7 +67,7 @@ def load_missions(field, scale):
             mx, my = to_m(x[n], y[n])
             pts.append((mx, my, n in todo))
             todo.discard(n)
-        flights.append({"points": pts, "planned_length_m": fl["length"] * scale,
+        flights.append({"points": pts, "nodes": route, "planned_length_m": fl["length"] * scale,
                         "planned_energy": fl["energy"], "stops": len(fl["order"]) - 1})
     markers = [(*to_m(cx, cy), bool(ng)) for cx, cy, ng in zip(cells["x"], cells["y"], cells["nogo"])]
     return flights, markers, d["params"]["radius"] * scale
@@ -183,7 +183,8 @@ class QLabsDrone:
 
     realtime = True
 
-    def __init__(self, field=None, scale=0.25, free_markers=False, camera="overhead", base=(0.0, 0.0)):
+    def __init__(self, field=None, scale=0.25, free_markers=False, camera="overhead", base=(0.0, 0.0),
+                 photo_camera="downward", photo_size=(640, 480)):
         from qvl.qlabs import QuanserInteractiveLabs
         from qvl.qdrone2 import QLabsQDrone2
         self.qlabs = QuanserInteractiveLabs()
@@ -196,8 +197,23 @@ class QLabsDrone:
             print(f"placed {field_scene.build_scene(self.qlabs, field, scale, pads=[base], free_markers=free_markers)} shapes")
         self.drone = QLabsQDrone2(self.qlabs)
         self.drone.spawn_id(actorNumber=0, location=[base[0], base[1], 0], rotation=[0, 0, 0], waitForConfirmation=True)
-        self.camera = {"trailing": self.drone.VIEWPOINT_TRAILING, "overhead": self.drone.VIEWPOINT_OVERHEAD}[camera]
-        self.drone.possess(self.camera)
+        d = self.drone
+        self.camera = {"trailing": d.VIEWPOINT_TRAILING, "overhead": d.VIEWPOINT_OVERHEAD,
+                       "downward": d.VIEWPOINT_DOWNWARD, "front": d.VIEWPOINT_RGB}[camera]
+        self.photo_cam = {"downward": d.CAMERA_DOWNWARD, "front": d.CAMERA_RGB}[photo_camera] if photo_camera else None
+        if self.photo_cam is not None:
+            d.set_image_capture_resolution(self.photo_cam, width=photo_size[0], height=photo_size[1])
+        d.possess(self.camera)
+
+    def capture(self, path):
+        """Saves one photo from the photo camera as a JPG. Returns True if a photo was saved."""
+        if self.photo_cam is None:
+            return False
+        import cv2
+        ok, _, img = self.drone.get_image(self.photo_cam)
+        if ok and img is not None:
+            return bool(cv2.imwrite(path, img))
+        return False
 
     def start(self, x, y):
         self.drone.set_transform_and_dynamics(location=[x, y, 0], rotation=[0, 0, 0], enableDynamics=True)
@@ -270,6 +286,8 @@ class Pilot:
             stop = stop_all or hover or k == len(route) - 1 or turn_at(route, k) > math.radians(20)
             self.targets.append(((x, y, alt), stop, hover_s if hover else 0.0))
         self.targets.append(((pad[0], pad[1], 0.05), True, 0.0))               # land
+        n = len(points)
+        self.point_index = [None] + [k if 1 <= k <= n - 2 else None for k in range(1, len(route))] + [None]
         self.v_max, self.accept, self.v_stop, self.timeout, self.dt = v_max, accept, v_stop, timeout, dt
         self.ctrl = make_controller(controller)
         self.i, self.hold_until, self.leg_start, self.done, self.failed = 0, None, None, False, False
@@ -343,8 +361,15 @@ def to_body(v_world, yaw):
     return [c * v_world[0] - s * v_world[1], s * v_world[0] + c * v_world[1], v_world[2]]
 
 
-def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop_all=False):
+def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop_all=False, photo_dir=None):
+    """Flies one flight. With photo_dir and a drone that has a camera, takes a photo at every hexagon centre
+    as soon as the drone has settled there, and lists them in photo_dir/photos.json."""
     pilot = Pilot(flight["points"], alt, v_max, hover_s, pad=pad, controller=controller, stop_all=stop_all, dt=dt)
+    photos = []
+    can_shoot = photo_dir is not None and hasattr(drone, "capture")
+    if can_shoot:
+        os.makedirs(photo_dir, exist_ok=True)
+    was_hovering = False
     start = pad if pad is not None else flight["points"][0][:2]
     drone.start(start[0], start[1])
     p, yaw, v, hit = drone.step([0, 0, 0], dt)
@@ -356,16 +381,29 @@ def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop
         t += dt
         log.append([round(t, 3), *(round(float(q), 3) for q in p), round(float(np.linalg.norm(v[:2])), 3),
                     int(pilot.hovering)])
+        if can_shoot and pilot.hovering and not was_hovering:
+            k = pilot.point_index[pilot.i]
+            node = flight["nodes"][k] if k is not None and "nodes" in flight else None
+            target = pilot.targets[pilot.i][0]
+            name = f"stop_{len(photos) + 1:03d}_hex_{node}.jpg"
+            if drone.capture(os.path.join(photo_dir, name)):
+                photos.append({"file": name, "hexagon": node, "t": round(t, 2),
+                               "target": [round(float(c), 3) for c in target],
+                               "position": [round(float(c), 3) for c in p]})
+        was_hovering = pilot.hovering
         if drone.realtime:
             time.sleep(max(0.0, dt / getattr(drone, "time_scale", 1.0) - (time.time() - tick)))
     drone.stop()
     flown = sum(math.dist(a[1:3], b[1:3]) for a, b in zip(log, log[1:]))
+    if can_shoot:
+        with open(os.path.join(photo_dir, "photos.json"), "w") as f:
+            json.dump(photos, f, indent=1)
     st = np.array(pilot.stats) if pilot.stats else np.zeros((1, 3))
     hov = np.array([s for s in pilot.stats if s[1] > 0]) if any(s[1] > 0 for s in pilot.stats) else np.zeros((1, 3))
     return {"completed": not pilot.failed, "time_s": round(t, 2), "flown_m": round(flown, 2),
             "collisions": collisions, "stops_made": len(pilot.stats),
             "settle_s_mean": round(float(st[:, 0].mean()), 3), "overshoot_m_max": round(float(st[:, 2].max()), 3),
-            "hover_error_m_max": round(float(hov[:, 1].max()), 3), "log": log}
+            "hover_error_m_max": round(float(hov[:, 1].max()), 3), "photos": len(photos), "log": log}
 
 
 def main():
@@ -381,7 +419,10 @@ def main():
     ap.add_argument("--hover", type=float, default=1.0, help="seconds at each hexagon centre")
     ap.add_argument("--markers", action="store_true", help="QLabs: also mark free hexagon centres with green discs "
                     "(the fence and red no-go blocks are always built)")
-    ap.add_argument("--camera", choices=["trailing", "overhead"], default="overhead")
+    ap.add_argument("--camera", choices=["trailing", "overhead", "downward", "front"], default="overhead",
+                    help="QLabs view to watch the flight from")
+    ap.add_argument("--photos", choices=["downward", "front", "none"], default="downward",
+                    help="qlabs: camera that takes a photo at every hexagon centre (none to turn it off)")
     ap.add_argument("--controller", choices=["pid", "p"], default="pid")
     ap.add_argument("--stop-all", action="store_true", help="also stop at centres it flies past a second time")
     ap.add_argument("--wind", type=float, nargs=2, default=[0.0, 0.0], help="stand-in only: steady wind, m/s (x y)")
@@ -395,7 +436,8 @@ def main():
             flights = flights[:a.flights]
         base = flights[0]["points"][0][:2]
         if a.backend == "qlabs":
-            drone = QLabsDrone(field, a.scale, a.markers, a.camera, base)
+            drone = QLabsDrone(field, a.scale, a.markers, a.camera, base,
+                               photo_camera=None if a.photos == "none" else a.photos)
         elif a.backend == "qlabs-shape":
             drone = QLabsShapeDrone(field, a.scale, a.markers, base, a.wind)
             drone.time_scale = a.time_scale
@@ -405,7 +447,9 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         rows = []
         for i, fl in enumerate(flights, start=1):
-            res = fly(drone, fl, a.altitude, a.speed, a.hover, dt, controller=a.controller, stop_all=a.stop_all)
+            photo_dir = os.path.join(HERE, "photos", field, f"flight_{i:02d}") if a.backend == "qlabs" and a.photos != "none" else None
+            res = fly(drone, fl, a.altitude, a.speed, a.hover, dt, controller=a.controller, stop_all=a.stop_all,
+                      photo_dir=photo_dir)
             res.update({k: fl[k] for k in ("planned_length_m", "planned_energy", "stops")})
             res["points"] = fl["points"]
             with open(os.path.join(out_dir, f"flight_{i:02d}.json"), "w") as f:
@@ -415,7 +459,7 @@ def main():
                                              "overshoot_m_max", "hover_error_m_max")})
             print(f"{field} flight {i:2d}: {res['stops']} stops, {res['time_s']:.0f} s, flown {res['flown_m']:.1f} m "
                   f"(planned {fl['planned_length_m']:.1f} m), overshoot {100 * res['overshoot_m_max']:.0f} cm, "
-                  f"hover error {100 * res['hover_error_m_max']:.0f} cm, collisions {res['collisions']}, "
+                  f"hover error {100 * res['hover_error_m_max']:.0f} cm, photos {res['photos']}, collisions {res['collisions']}, "
                   f"{'done' if res['completed'] else 'NOT completed'}")
         if a.backend in ("qlabs", "qlabs-shape"):
             drone.qlabs.close()
