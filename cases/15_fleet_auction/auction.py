@@ -268,7 +268,7 @@ def return_pilot(pos, pad, alt, speed):
 
 
 def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=None, fail_at=0.4,
-        survey=True, survey_height=16.0, start=None, live=None):
+        survey=True, survey_height=16.0, start=None, live=None, live_map=None):
     """Fly the whole mission. Returns the measures and the record of who flew what."""
     base = tasks[0]["points"][0][:2]
     centre = tuple(np.mean([p[:2] for t in tasks for p in t["points"] if p[2]], axis=0))
@@ -432,6 +432,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                         if n not in visited:
                             visited.add(n)
                             owner[n] = d
+                            if live_map is not None:
+                                live_map.photographed(n, d)
                 dr.last_i = dr.pilot.i
             if must_hold(dr, pos, pos[d] + v * DT):
                 v = np.zeros(3)
@@ -446,14 +448,17 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                     min_sep = min(min_sep, float(np.linalg.norm(pos[i] - pos[j])))
                     if math.hypot(*(pos[i][:2] - pos[j][:2])) < co.D_SAFE and abs(pos[i][2] - pos[j][2]) < co.H_SAFE:
                         too_close += 1
-        if live is not None:
-            for dr in drones:
-                live.status[dr.i] = ("out of action" if not dr.alive and dr.pilot is None else
-                                     "survey" if dr.task == "survey" else
-                                     "returning (fault)" if dr.task == "return" else
-                                     tasks[dr.task]["name"] if isinstance(dr.task, int) else
-                                     "battery swap" if t < dr.ready_at else "on its pad")
-            live.show()
+        if live is not None or live_map is not None:
+            status = [("out of action" if not dr.alive and dr.pilot is None else
+                       "survey" if dr.task == "survey" else
+                       "returning (fault)" if dr.task == "return" else
+                       tasks[dr.task]["name"] if isinstance(dr.task, int) else
+                       "battery swap" if t < dr.ready_at else "on its pad") for dr in drones]
+            if live is not None:
+                live.status = status
+                live.show()
+            if live_map is not None:
+                live_map.update(pos, status, t)
         if int(round(t / DT)) % 10 == 0:
             log.append([round(t, 1)] + [round(float(c), 2) for p in pos for c in p])
         t += DT
@@ -506,6 +511,8 @@ def main():
     ap.add_argument("--time-scale", type=float, default=1.0)
     ap.add_argument("--live", choices=["downward", "front", "none"], default="downward",
                     help="qlabs: window with every drone's camera side by side")
+    ap.add_argument("--live-map", choices=["on", "off"], default=None,
+                    help="window with the field from above, drawn while the drones fly (on by default in QLabs)")
     ap.add_argument("--saved-plan", action="store_true",
                     help="qlabs: use case 14's saved plan instead of a new photo and plan by the scout")
     a = ap.parse_args()
@@ -542,10 +549,20 @@ def main():
                             live = LiveView(fleet, a.live)
                         survey, height = not a.no_survey, plan.get("survey_altitude_m") or 16.0
                     tasks = make_tasks(plan)
+                    lmap = None
+                    if (a.live_map or ("on" if a.backend != "kinematic" else "off")) == "on":
+                        import live_map as lm
+                        hexes = {n: p[:2] for t_ in tasks for n, p in zip(t_["nodes"], t_["points"]) if p[2]}
+                        lmap = lm.LiveMap(field, a.scale, hexes, plan.get("placement", {}).get("rotation", 0.0),
+                                          pads=pads, title=f"Live map: {m}, {k} drones")
                     r = run(fleet, plan, tasks, m, k, pads, alts, times, a.speed, a.hover, fail=fault,
-                            fail_at=a.fault_at, survey=survey, survey_height=height, start=start, live=live)
+                            fail_at=a.fault_at, survey=survey, survey_height=height, start=start, live=live,
+                            live_map=lmap)
                     if live is not None:
                         live.close()
+                    if lmap is not None:
+                        lmap.save(os.path.join(out, "charts", f"{field}_{k}_{m}_{'ok' if fault is None else 'fault'}_live_map.png"))
+                        lmap.close()
                     if live_plan:                    # add the scout's survey to the time and the log
                         sv = plan.get("survey_seconds") or 0.0
                         r["time_s"] = round(r["time_s"] + sv, 1)

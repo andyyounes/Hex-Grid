@@ -15,7 +15,7 @@ In the simulation the drones' messages are counted, not sent: everything runs in
 
 ## How the flights are shared
 
-Three ways are compared on the case 14 plans (233 hexagons in 7 flights on the test field, 395 in 14 on the real field; the base hexagon is the take-off point, so 232 and 394 photo stops):
+Three ways are compared on the case 14 plans (233 hexagons in 7 flights on the test field, 393 in 14 on the real field; the base hexagon is the take-off point, so 232 and 392 photo stops):
 
 | | who decides | how |
 |---|---|---|
@@ -56,13 +56,13 @@ The scout comes down straight above its pad from survey height, so rule 1 covers
 
 | | test field, no fault | test field, drone 2 fault | real field, no fault | real field, drone 2 fault |
 |---|---|---|---|---|
-| zones (50/50 split) | **7.7 min** | 193 of 232 hexagons, 7.7 min | 12.9 min | 329 of 394, 12.9 min |
-| central (LPT) | 7.9 min | 171 of 232, 5.7 min | **12.3 min** | 319 of 394, 12.1 min |
-| auction | 8.0 min | **232 of 232, 8.4 min** | 12.5 min | **394 of 394, 15.4 min** |
+| zones (50/50 split) | **7.6 min** | 193 of 232 hexagons, 7.6 min | **11.9 min** | 324 of 392, 11.6 min |
+| central (LPT) | 7.8 min | 171 of 232, 5.6 min | 12.4 min | 342 of 392, 12.4 min |
+| auction | 7.9 min | **232 of 232, 8.3 min** | 12.7 min | **392 of 392, 15.5 min** |
 
-With two drones a fault hurts more: zones keep 182 of 232 and 292 of 394 hexagons, LPT 185 and 279, while the auction photographs all of them in 13.2 and 27.0 min.
+With two drones a fault hurts more: zones keep 182 of 232 and 288 of 392 hexagons, LPT 185 and 284, while the auction photographs all of them in 13.1 and 27.1 min.
 
-* With no fault, the three are within 0.6 min of each other. LPT is fastest on the real field: it sorts all flights by length before it gives any out, and the auction can't do that because every round it only takes the best bid. On the test field the zones happen to come out even, so they are fastest there.
+* With no fault, the three are within 0.8 min of each other, and the zones happen to come out fastest on both fields. The auction is the slowest by a little: every round it only takes the best bid, while LPT sorts all flights by length first, and the zones keep each drone's flights close together.
 * With a fault, only the auction still photographs every hexagon. It takes longer because the other drones do drone 2's work too, instead of skipping it. (LPT with a fault finishes early on the test field because drone 2's work is simply dropped.)
 * The auction used 42 radio messages on the test field and 84 on the real field, plus 6 and 8 more to re-auction after the fault.
 
@@ -72,7 +72,9 @@ With two drones a fault hurts more: zones keep 182 of 232 and 292 of 394 hexagon
 
 ![Test field with a fault, auction](out/kinematic/charts/fault_map_test_field_3_auction.png)
 
-### Trajectories
+### Trajectories and the live map
+
+With `--backend qlabs` a live map window, next to the camera window, draws the field from above while the drones fly: each drone as a numbered dot with its height and trail, what it is doing, and every hexagon filling in with the colour of the drone that photographed it (`--live-map off` turns it off). Its last frame is saved as `charts/<field>_<drones>_<method>_<ok|fault>_live_map.png`.
 
 Every run draws each drone's path from above and in 3D, in `out/<backend>/charts/`. From above, the path of the drone that breaks stops at the cross, and its unfinished hexagons are flown by the others. In 3D, the scout's climb for the photo stands out above the three flying heights.
 

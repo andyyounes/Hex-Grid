@@ -5,9 +5,9 @@ Everything the drone then flies comes from that photo, not from a prepared file:
   1. photo     the QDrone 2 climbs above the middle of the field until its downward camera sees the
                whole fence and the three calibration squares, and takes one overview image
                (a camera above the field is the fallback)
-  2. metres    three coloured squares at known places (green +x, magenta +y, yellow -x -y) turn
+  2. metres    three coloured squares at known places (cyan +x, magenta +y, yellow -x -y) turn
                pixels into metres with an affine map  [x y]^T = A [u v 1]^T  fitted to the three pairs
-  3. segment   red = no-go, blue walls = fence (the walls are closed, the inside is filled, and its
+  3. segment   red = no-go, brown wooden fence = boundary (the walls are closed, the inside is filled, and its
                outline becomes the fence polygon)
   4. plan      the planner of cases 1-4: best grid placement (grid search, Monte Carlo, GA), coverage
                tour around no-go zones, energy 2-opt (length + 2 x turning), battery flights with a
@@ -43,7 +43,8 @@ import field_scene as fs  # noqa: E402
 import hex_path_planning as hp  # noqa: E402
 import qdrone_missions as qm  # noqa: E402
 
-COLORS_RGB = {"red": (220, 45, 45), "blue": (26, 64, 217), "green": (26, 204, 26), "magenta": (217, 26, 204),
+COLORS_RGB = {"red": (220, 45, 45), "blue": (26, 64, 217), "cyan": (13, 204, 217), "magenta": (217, 26, 204),
+              "wood": (107, 66, 28), "tree": (40, 110, 38), "barn": (158, 31, 26), "pond": (51, 115, 191),
               "yellow": (242, 217, 13), "ground": (196, 199, 204), "pad": (28, 28, 32)}
 
 
@@ -82,8 +83,21 @@ def render_overview(field, scale, size_px=1024, view_half=None, seed=0):
             u, v = px(x, y)
             rr = inner / m_per_px
             d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=COLORS_RGB["red"])
-    for (x0, y0), (x1, y1) in edges:
-        d.line([px(x0, y0), px(x1, y1)], fill=COLORS_RGB["blue"], width=max(3, int(0.08 / m_per_px)))
+    a = half + 1.0                                           # what lies outside the field
+    d.ellipse([*(min(c) for c in zip(px(-a - 3.1, a * 0.3 - 0.75), px(-a - 0.9, a * 0.3 + 0.75))),
+               *(max(c) for c in zip(px(-a - 3.1, a * 0.3 - 0.75), px(-a - 0.9, a * 0.3 + 0.75)))],
+              fill=COLORS_RGB["pond"])
+    bx, by = a + 2.2, a * 0.4
+    d.polygon([px(bx + sx * 0.75, by + sy * 0.55) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
+              fill=COLORS_RGB["barn"])
+    for k in range(14):
+        ang = 2 * math.pi * k / 14 + 0.4
+        tx, ty = (a + 2.0) * math.cos(ang), (a + 2.0) * math.sin(ang)
+        u, v = px(tx, ty)
+        rr = 0.4 / m_per_px
+        d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=COLORS_RGB["tree"])
+    for (x0, y0), (x1, y1) in edges:                         # wooden fence: top rail and posts
+        d.line([px(x0, y0), px(x1, y1)], fill=COLORS_RGB["wood"], width=max(3, int(0.1 / m_per_px)))
     for name, (x, y) in fs.calibration_points(field, scale).items():
         corners = [px(x + sx * 0.25, y + sy * 0.25) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
         d.polygon(corners, fill=COLORS_RGB[name])
@@ -120,6 +134,7 @@ TRACE = []          # the whole trajectory: [t, x, y, z, phase], phases: survey,
 
 
 _T0 = []
+LIVE_MAP = []       # the live map window, once there is a plan to draw
 
 
 def record(p, phase, dt=0.05, realtime=False):
@@ -131,6 +146,8 @@ def record(p, phase, dt=0.05, realtime=False):
     else:
         t = TRACE[-1][0] + dt if TRACE else 0.0
     TRACE.append([round(t, 2), round(float(p[0]), 3), round(float(p[1]), 3), round(float(p[2]), 3), phase])
+    if LIVE_MAP:
+        LIVE_MAP[0].update([p], [phase], t)
 
 
 def goto(drone, target, v_max=1.5, tol=0.15, timeout=90.0, dt=0.05, state=None, phase="survey"):
@@ -217,7 +234,7 @@ def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0, s
                 drone.overlay = "survey: photo taken, planning"
                 return rgb, alt, state
             m = color_masks(rgb)
-            print(f"  not all of the field yet (red {int(m['red'].sum())}, blue {int(m['blue'].sum())} pixels,"
+            print(f"  not all of the field yet (red {int(m['red'].sum())}, fence {int(m['blue'].sum())} pixels,"
                   f" squares seen {sum(largest_blob_centroid(m[n]) is not None for n in calib)} of 3)", flush=True)
         else:
             print("  the downward camera sent no image", flush=True)
@@ -240,8 +257,13 @@ def hsv(img):
 def color_masks(img):
     h, s, v = hsv(img)
     vivid = (s > 0.45) & (v > 0.3)
-    return {"red": vivid & ((h < 15) | (h > 345)), "blue": vivid & (h > 205) & (h < 250),
-            "green": vivid & (h > 90) & (h < 150), "magenta": vivid & (h > 285) & (h < 330),
+    # no-go blocks in direct light come out pale pink in QLabs (saturation about 0.4), so red accepts
+    # paler colours than the others; the grey-blue floor has a different hue, so it stays out
+    red = (s > 0.28) & (v > 0.5) & ((h < 12) | (h > 335))
+    # the wooden fence: brown, darker than the yellow calibration square and the hay outside the field
+    wood = (s > 0.4) & (v > 0.18) & (v < 0.8) & (h > 16) & (h < 45)
+    return {"red": red, "blue": wood,
+            "cyan": vivid & (h > 172) & (h < 198), "magenta": vivid & (h > 285) & (h < 330),
             "yellow": vivid & (h > 40) & (h < 70)}
 
 
@@ -274,6 +296,17 @@ def apply(A, u, v):
 def inverse(A):
     M = np.vstack([A, [0, 0, 1]])
     return np.linalg.inv(M)[:2]
+
+
+def wall_pixels(blue, keep_share=0.05):
+    """Blue pixels that belong to the walls: drops small specks (the floor's grid lines can look blue)."""
+    import cv2
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(blue.astype(np.uint8), 8)
+    if n < 2:
+        return blue
+    area = stats[1:, cv2.CC_STAT_AREA]
+    keep = 1 + np.flatnonzero(area >= keep_share * area.max())
+    return np.isin(lab, keep)
 
 
 def fence_from_walls(blue, erode_px=0):
@@ -320,6 +353,7 @@ def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
     for name in ("red", "blue"):
         masks[name] = masks[name] & keep.astype(bool)
     m_per_px = math.sqrt(abs(np.linalg.det(A[:, :2])))
+    masks["blue"] = wall_pixels(masks["blue"])
     poly_px, inside = fence_from_walls(masks["blue"], erode_px=fence_margin_m / m_per_px)
     fx_m, fy_m = apply(A, poly_px[:, 0], poly_px[:, 1])
     origin = np.array([fx_m.min() - margin_m, fy_m.min() - margin_m])
@@ -346,6 +380,73 @@ def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
 
 # --------------------------------------------------------------------------- 4. plan
 
+def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=12):
+    """Cluster first, route second: cut the hexagons into m pie slices around the base with the same number
+    of hexagons each, and plan one energy tour per slice. Tries m_start - 1 upwards and 12 starting angles;
+    keeps the fewest flights, then the least energy. Flights stay compact and don't cross each other."""
+    usable = battery * (1 - reserve)
+    others = np.array([i for i in range(len(dist)) if i != base])
+    ang = np.arctan2(py[others] - py[base], px[others] - px[base])
+    best = None
+    for m in range(max(1, m_start - 1), m_start + 4):
+        for off in np.linspace(0, 2 * np.pi, offsets, endpoint=False):
+            members = others[np.argsort((ang - off) % (2 * np.pi))]
+            flights = []
+            for g in np.array_split(members, m):
+                idx = [base] + [int(i) for i in g]
+                sub = dist[np.ix_(idx, idx)]
+                sx, sy = px[idx], py[idx]
+                o = hp.improve_tour(hp.solve_tsp_nearest_neighbor(sub, 0), sub)
+                o = hp.energy_two_opt(o, sub, sx, sy, beta)
+                k = o.index(0)
+                o = o[k:] + o[:k]
+                e, _ = hp.tour_energy(o, sub, sx, sy, beta)
+                if e > usable:
+                    flights = None
+                    break
+                flights.append({"order": [idx[i] for i in o], "energy": float(e),
+                                "length": hp.calculate_total_distance(o, sub), "waypoints": len(g)})
+            if flights is not None:
+                key = (m, sum(f["energy"] for f in flights))
+                if best is None or key < best[0]:
+                    best = (key, flights)
+        if best is not None:
+            break
+    return best[1] if best else []
+
+
+def spiral_order(nodes, adj, x, y, start_idx):
+    """Outer to inner: the ring of hexagons along the edge first (in order around the field), then the next
+    ring in, and so on. Rings come from a breadth-first search inward from the edge hexagons."""
+    pos = {n: i for i, n in enumerate(nodes)}
+    depth = {}
+    frontier = [n for n in nodes if len([m for m in adj[n] if m in pos]) < 6]
+    for n in frontier:
+        depth[n] = 0
+    while frontier:
+        nxt = []
+        for n in frontier:
+            for m in adj[n]:
+                if m in pos and m not in depth:
+                    depth[m] = depth[n] + 1
+                    nxt.append(m)
+        frontier = nxt
+    cx, cy = np.mean([x[n] for n in nodes]), np.mean([y[n] for n in nodes])
+    order, ccw = [], True
+    for d in sorted(set(depth.values())):
+        ring = [n for n in nodes if depth.get(n) == d]
+        ring.sort(key=lambda n: math.atan2(y[n] - cy, x[n] - cx), reverse=not ccw)
+        if order:                                    # start each ring next to where the last one ended
+            last = order[-1]
+            k = int(np.argmin([math.hypot(x[n] - x[last], y[n] - y[last]) for n in ring]))
+            ring = ring[k:] + ring[:k]
+        order.extend(ring)
+    order += [n for n in nodes if n not in depth]
+    order = [pos[n] for n in order]
+    s_ = order.index(start_idx)
+    return order[s_:] + order[:s_]
+
+
 def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2):
     best, searches, _ = hp.optimize_grid_placement(mask, fence_x, fence_y, budget)
     graph, comp, adj = best["graph"], best["comp"], best["adj"]
@@ -359,14 +460,29 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
     nn = hp.improve_tour(hp.solve_tsp_nearest_neighbor(dist, base_idx), dist)
     rot = graph["placement"]["rotation"]
     bou = hp.improve_tour(hp.boustrophedon_order(nodes, x, y, rot, base_idx), dist)
-    candidates = [hp.energy_two_opt(o, dist, px_, py_, beta) for o in (nn, bou)]
-    e_order = min(candidates, key=lambda o: hp.tour_energy(o, dist, px_, py_, beta)[0])
-    flights = hp.energy_battery_split(e_order, dist, px_, py_, base_idx, beta, battery, reserve)
+    spi = hp.improve_tour(spiral_order(nodes, adj, x, y, base_idx), dist)
+    names = ["nearest neighbour", "lawnmower", "spiral (outer to inner)"]
+    candidates = [hp.energy_two_opt(o, dist, px_, py_, beta) for o in (nn, bou, spi)]
+    energies = [hp.tour_energy(o, dist, px_, py_, beta)[0] for o in candidates]
+    pick = int(np.argmin(energies))
+    e_order = candidates[pick]
+    print("tours: " + ", ".join(f"{n} {e:.0f}" for n, e in zip(names, energies)) + f"; using {names[pick]}",
+          flush=True)
+    split = hp.energy_battery_split(e_order, dist, px_, py_, base_idx, beta, battery, reserve)
+    sectors = sector_flights(dist, px_, py_, base_idx, beta, battery, reserve, max(1, len(split)))
+    score = lambda fl: (len(fl), sum(f["energy"] for f in fl)) if fl else (np.inf, np.inf)
+    method = "sectors" if score(sectors) < score(split) else "tour split"
+    flights = sectors if method == "sectors" else split
+    print(f"flights: one tour cut into pieces {len(split)} flights, energy {score(split)[1]:.0f}; "
+          f"pie slices {len(sectors)} flights, energy {score(sectors)[1]:.0f}; using {method}", flush=True)
     for f in flights:
         f["route"] = hp.expand_tour(f["order"], nodes, prev)
         f["stops"] = [nodes[i] for i in f["order"]]
     return {"graph": graph, "comp": comp, "flights": flights, "base": nodes[base_idx], "searches": searches,
-            "tour_length": hp.calculate_total_distance(e_order, dist), "count": len(comp)}
+            "tour_length": hp.calculate_total_distance(e_order, dist), "count": len(comp),
+            "tour_method": names[pick], "tours_compared": {n: round(e, 1) for n, e in zip(names, energies)},
+            "flight_method": method, "compare": {"tour split": [len(split), round(score(split)[1], 1)],
+                                                 "sectors": [len(sectors), round(score(sectors)[1], 1)]}}
 
 
 def flights_for_drone(p, origin, scale):
@@ -431,7 +547,7 @@ def figures(img, inp, p, scale, out_dir, field, result):
     m = inp["masks"]
     ov[m["red"]] = [1, 0.1, 0.1]
     ov[m["blue"]] = [0.1, 0.3, 1]
-    for k in ("green", "magenta", "yellow"):
+    for k in ("cyan", "magenta", "yellow"):
         ov[m[k]] = [1, 1, 1]
     axes[1].imshow(ov)
     poly = np.vstack([inp["poly_px"], inp["poly_px"][:1]])
@@ -542,6 +658,8 @@ def main():
     ap.add_argument("--live", nargs="*", default=[], choices=["downward", "front", "left", "back", "right", "depth"])
     ap.add_argument("--photos", choices=["downward", "front", "none"], default="downward")
     ap.add_argument("--time-scale", type=float, default=1.0, help="qlabs-shape: faster than real time")
+    ap.add_argument("--live-map", choices=["on", "off"], default=None,
+                    help="window with the field from above, drawn while the drone flies (on by default in QLabs)")
     ap.add_argument("--survey", choices=["drone", "camera"], default="drone",
                     help="qlabs: who takes the overview photo, the QDrone 2 climbing above the field or a camera up there")
     a = ap.parse_args()
@@ -603,7 +721,9 @@ def main():
     result = {"field": a.field, "backend": a.backend, "survey": survey,
               "survey_altitude_m": round(h, 1) if h else None, "check": check(a.field, a.scale, inp),
               "planning_seconds": round(t_plan, 1), "hexagons": p["count"], "flights": len(p["flights"]),
-              "tour_length_m": round(p["tour_length"] * a.scale, 1),
+              "tour_length_m": round(p["tour_length"] * a.scale, 1), "tour_method": p["tour_method"],
+              "tours_compared": p["tours_compared"], "flight_method": p["flight_method"],
+              "flights_compared": p["compare"],
               "placement": p["graph"]["placement"], "origin_m": [float(c) for c in inp["origin"]]}
     print(json.dumps(result, indent=1))
     figures(img, inp, p, a.scale, out_dir, a.field, result)
@@ -615,6 +735,11 @@ def main():
         return
     todo = missions[:a.flights] if a.flights else missions
     base = todo[0]["points"][0][:2]
+    if (a.live_map or ("on" if a.backend != "simulate" else "off")) == "on":
+        import live_map as lm
+        hexes = {n: q[:2] for fl in todo for n, q in zip(fl["nodes"], fl["points"]) if q[2]}
+        LIVE_MAP.append(lm.LiveMap(a.field, a.scale, hexes, p["graph"]["placement"]["rotation"],
+                                   title="Live map"))
     if a.backend == "qlabs":
         state = goto(drone, [base[0], base[1], a.altitude], state=state,       # from the photo spot to the base
                      phase="to base")
@@ -628,7 +753,16 @@ def main():
         photo_dir = os.path.join(out_dir, "photos", a.field, f"flight_{i:02d}") \
             if a.backend == "qlabs" and a.photos != "none" else None
         in_air = a.backend == "qlabs" and i == 1                 # the first flight starts from the hover
-        res = qm.fly(drone, fl, a.altitude, a.speed, a.hover, 0.05, photo_dir=photo_dir, start=not in_air)
+        on_step = None
+        if LIVE_MAP:
+            def on_step(pos, t, pilot, fl=fl, i=i, t0=(TRACE[-1][0] if TRACE else 0.0)):
+                if pilot.hovering:
+                    k_ = pilot.point_index[pilot.i] if pilot.i < len(pilot.point_index) else None
+                    if k_ is not None and fl["points"][k_][2]:
+                        LIVE_MAP[0].photographed(fl["nodes"][k_], 0)
+                LIVE_MAP[0].update([pos], [f"flight {i} of {len(todo)}"], t0 + t)
+        res = qm.fly(drone, fl, a.altitude, a.speed, a.hover, 0.05, photo_dir=photo_dir, start=not in_air,
+                     on_step=on_step)
         t0 = TRACE[-1][0] if TRACE else 0.0
         _T0.clear()                                              # wall clock restarts after the flight
         for row in res["log"]:
@@ -640,6 +774,9 @@ def main():
         json.dump(flown, f, indent=1)
     with open(os.path.join(out_dir, f"trajectory_{a.field}.json"), "w") as f:
         json.dump(TRACE, f)
+    if LIVE_MAP:
+        LIVE_MAP[0].save(os.path.join(out_dir, "charts", f"live_map_{a.field}.png"))
+        LIVE_MAP[0].close()
     try:
         plot_trajectory(TRACE, p, inp, a.scale, out_dir, a.field)
         folder = os.path.join(out_dir, "charts")

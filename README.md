@@ -39,7 +39,7 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/11_mission_export`](cases/11_mission_export) | every flight as a QGroundControl plan and an ArduPilot waypoint file, ready for SITL and Gazebo |
 | [`cases/12_qdrone_sim`](cases/12_qdrone_sim) | every flight flown by a Quanser QDrone 2 in QLabs (or a stand-in drone) with a PID position controller, stopping at each hexagon centre; flight times fitted to the energy model |
 | [`cases/13_multi_drone`](cases/13_multi_drone) | 2 to 4 QDrones flying the flights at once, kept apart by planned departure times and height layers |
-| [`cases/14_onsite_planning`](cases/14_onsite_planning) | planning on site: the drone climbs, takes one overview photo, segments it into no-go zones and fence, plans while it hovers, then flies |
+| [`cases/14_onsite_planning`](cases/14_onsite_planning) | planning on site in a farm scene (wooden fence, barn, pond, trees): the drone climbs, takes one overview photo, segments it into no-go zones and fence, plans while it hovers (lawnmower, spiral and nearest-neighbour tours compared), then flies |
 | [`cases/15_fleet_auction`](cases/15_fleet_auction) | several drones: the scout photographs and plans, the drones share the flights by auction, keep apart by height and clear climb columns, and re-auction the work of a drone that breaks |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
@@ -304,7 +304,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
   - [ ] Fly every flight in QLabs and fit the QDrone 2's own turn cost (`analyse.py --backend qlabs`), retuning the PID if needed
   - [ ] Rerun case 4 with that turn cost if it differs from 2
   - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
-- [x] **Planning on site** ([case 14](cases/14_onsite_planning)): the drone climbs until it sees the whole field, takes one overview photo, segments it (29 of 29 and 61 of 61 no-go blocks found, no waypoint outside the real fence), plans while it hovers, then flies on; every run draws its trajectory from above, in 3D and height over time
+- [x] **Planning on site** ([case 14](cases/14_onsite_planning)): the drone climbs until it sees the whole field, takes one overview photo, segments it (29 of 29 and 61 of 61 no-go blocks found, no waypoint outside the real fence), plans while it hovers, then flies on; a live map shows the drone and the photographed hexagons while it flies, and every run draws its trajectory from above, in 3D and height over time
   - [x] Run it in QLabs on my computer: the QDrone 2 climbs and its downward camera sees all three calibration squares from 20 m
   - [ ] Finish a full QLabs run: plan and fly from the drone's own photo
   - [ ] Use the case 2 segmentation model on the overview photo instead of colour thresholds
@@ -314,6 +314,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [x] **Drones share the on-site plan by auction** ([case 15](cases/15_fleet_auction)): in QLabs the scout takes the photo and plans live, drones bid for flights, keep apart by height and clear climb columns, and re-auction a broken drone's work; one window shows every drone's camera, and every run draws the paths
   - [ ] Limited radio range: run full CBBA with drones that only hear their neighbours
   - [ ] Fly the auction fleet in QLabs
+  - [ ] Recharging: model charging time on the pads (for now a battery swap counts as 30 s)
 - [ ] **Simulation in Gazebo** (other option)
   - [x] Choose the stack: ArduPilot SITL with Gazebo, since the mission files load in it and in QGroundControl
   - [x] Turn hexagon centres into GPS waypoints ([case 11](cases/11_mission_export))
@@ -377,6 +378,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `cases/05_exact_solver/exact_tsp.py` … `cases/11_mission_export/export_missions.py` | one script per case 5-11 |
 | `cases/12_qdrone_sim/qdrone_missions.py`, `field_scene.py`, `controller_test.py`, `analyse.py` | QDrone 2 flights in QLabs or with a stand-in drone, the QLabs field scene, P against PID, and the fit of flight time |
 | `cases/14_onsite_planning/plan_onsite.py` | on-site planning: overview photo, segmentation, plan, flight |
+| `cases/12_qdrone_sim/live_map.py` | live map window: drones, trails, heights and photographed hexagons while they fly |
 | `cases/15_fleet_auction/auction.py`, `plot_auction.py` | live survey and plan by the scout in QLabs; sharing flights by zones, LPT or auction; re-auction after a fault; safe climbs and landings; trajectory charts |
 | `cases/13_multi_drone/coordinate.py`, `plot_fleet.py` | several drones at once: flight sharing, departure delays, height layers, safety hold |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |

@@ -9,7 +9,7 @@ Each flight planned in [case 4](../04_energy_turns) (lowest-energy tour, cut int
 | File | What it does |
 |---|---|
 | `qdrone_missions.py` | loads the flights, flies them in QLabs or with a stand-in drone, writes `logs/` |
-| `field_scene.py` | builds the field in the QLabs scene: fence walls, no-go blocks, base pad |
+| `field_scene.py` | builds the field in the QLabs scene: wooden fence, red no-go blocks, pads, and a barn, hay bales, a pond, a track and trees outside |
 | `controller_test.py` | P against PID: step response, wind, a whole flight |
 | `photo_map.py` | puts the QDrone 2 photos together: a contact sheet and a map with each photo on its hexagon |
 | `check_qvl.py` | lists the drone and shape classes in your installed qvl |
@@ -37,7 +37,7 @@ python -c "import quanser.communications; print('ok')"
 ```
 
    `qvl` itself comes with Quanser's QLabs resources (Documents\Quanser\libraries\python) and needs OpenCV (`python -m pip install opencv-python`). `python cases/12_qdrone_sim/check_qvl.py` lists the classes your qvl version has.
-2. Open QLabs and the QDrone 2 **Plane** workspace. The plane has no edges, so the script builds the field on it, centred on the origin: the fence as low grey walls, each no-go hexagon as a raised red block, and the base as a dark pad. The field image itself can't be laid on the ground through the Python API, so these shapes stand in for it.
+2. Open QLabs and the QDrone 2 **Plane** workspace. The plane has no edges, so the script builds the field on it, centred on the origin: the fence as a wooden fence 0.6 m tall (posts every half metre, three rails), each no-go hexagon as a raised red block 0.3 m tall, and the base as a dark pad. Around the outside it adds a barn, hay bales, a pond, a dirt track and trees. The field image itself can't be laid on the ground through the Python API, so these shapes stand in for it.
 3. Run one flight first:
 
 ```bash
@@ -69,7 +69,7 @@ python cases/12_qdrone_sim/qdrone_missions.py --backend qlabs-shape --field test
 | `--live` | off | `qlabs`: show drone cameras live in a Python window, e.g. `--live downward front` (also `left`, `back`, `right`, `depth`) |
 | `--photos` | downward | `qlabs`: camera that photographs every hexagon centre: `downward`, `front` or `none` |
 
-The QLabs backend uses the QDrone 2 API: `spawn_id` to place the drone, `set_velocity_and_request_state` to send a velocity and read back position, yaw, velocity and collisions, `set_transform_and_dynamics` to reset it to the base before each flight, and `possess` for the camera ([QDrone 2 library](https://qlabs.quanserdocs.com/en/latest/Objects/qdrone2_library.html)). The scene uses `QLabsBasicShape` (cubes for walls, cylinders for blocks and pads).
+The QLabs backend uses the QDrone 2 API: `spawn_id` to place the drone, `set_velocity_and_request_state` to send a velocity and read back position, yaw, velocity and collisions, `set_transform_and_dynamics` to reset it to the base before each flight, and `possess` for the camera ([QDrone 2 library](https://qlabs.quanserdocs.com/en/latest/Objects/qdrone2_library.html)). The scene uses `QLabsBasicShape` (cubes for rails and the barn, cylinders for posts, blocks and pads, spheres and cones for trees).
 
 ## Camera
 

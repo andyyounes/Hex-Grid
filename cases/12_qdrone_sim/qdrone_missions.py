@@ -405,7 +405,7 @@ def to_body(v_world, yaw):
 
 
 def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop_all=False, photo_dir=None,
-        start=True):
+        start=True, on_step=None):
     """Flies one flight. With photo_dir and a drone that has a camera, takes a photo at every hexagon centre
     as soon as the drone has settled there, and lists them in photo_dir/photos.json."""
     pilot = Pilot(flight["points"], alt, v_max, hover_s, pad=pad, controller=controller, stop_all=stop_all, dt=dt)
@@ -426,6 +426,8 @@ def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop
         t += dt
         log.append([round(t, 3), *(round(float(q), 3) for q in p), round(float(np.linalg.norm(v[:2])), 3),
                     int(pilot.hovering)])
+        if on_step is not None:                    # e.g. a live map: position, time, pilot
+            on_step(p, t, pilot)
         if can_shoot and pilot.hovering and not was_hovering:
             k = pilot.point_index[pilot.i]
             node = flight["nodes"][k] if k is not None and "nodes" in flight else None
