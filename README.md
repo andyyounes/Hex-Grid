@@ -20,6 +20,8 @@ hexagons they cover. On what is left, this project answers:
 
 Both fields come from the same reference: my drone photo and its segmentation heatmap.
 
+A short research summary, with the methods compared, the best one for each question and references, is in [RESEARCH_SUMMARY.md](RESEARCH_SUMMARY.md).
+
 ## Cases
 
 Each case has its own folder with its results, charts and a short README.
