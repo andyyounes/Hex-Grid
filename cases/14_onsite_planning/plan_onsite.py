@@ -317,7 +317,7 @@ def largest_blob_centroid(mask):
 CALIB_SIZE_M = 0.5          # side of each calibration square (field_scene.place_calibration)
 
 
-def calibration_candidates(rgb, keep=15):
+def calibration_candidates(rgb, keep=30):
     """Blobs that could be a calibration square, by hue only, since QLabs lighting washes colours out
     (a cyan square can come out with saturation 0.2). Lakes and hay can share these hues, so this returns
     up to `keep` blobs per colour and locate_calibration picks the three that fit together."""
@@ -382,7 +382,12 @@ def locate_calibration(rgb, calib, max_stretch=0.1):
         same = float(np.std([math.log(max(b["area"], 1)) for b in combo]))  # the squares are all one size
         if same > 0.5 or size > 1.0:                          # sizes don't match 0.5 m squares
             continue
-        score = 4 * stretch + 0.5 * size + 1.0 * same
+        box = field_box_px(A, calib)                          # the squares mark out the field, so that square
+        h_, w_ = rgb.shape[:2]                                # has to lie (nearly) inside the photo
+        if (box[:, 0] < -0.05 * w_).any() or (box[:, 0] > 1.05 * w_).any() or \
+                (box[:, 1] < -0.05 * h_).any() or (box[:, 1] > 1.05 * h_).any():
+            continue
+        score = 20 * stretch + 0.3 * size + 0.3 * same
         if best is None or score < best[0]:
             best = (score, stretch, A, combo)
     if best is None or best[1] > max_stretch:
@@ -504,8 +509,16 @@ def photo_masks(img, calib):
     a_l, b_l = lighting_fit(fit_on if len(fit_on) >= 2 else found["blobs"])   # undo the light
     clean = (np.clip((img.astype(float) / 255.0 - b_l) / a_l, 0, 1) * 255).astype(np.uint8)
     if float(np.min(a_l)) < 0.5 and float(np.max(b_l)) < 0.3:   # dark photo: undoing the light also blows up the
-        clean = cv2.medianBlur(clean, 5)                      # sensor noise, so smooth it first
+        clean = cv2.medianBlur(clean, 3)                      # sensor noise, so smooth it first
     masks = color_masks(clean)
+    if SEGMENTER == "model":                                  # case 19's learned model for the no-go pixels
+        seg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "19_learned_segmentation")
+        if seg not in sys.path:
+            sys.path.insert(0, seg)
+        import learned_seg as ls
+        net = ls.Net.load(ls.MODEL)
+        F = ls.features(clean, img)
+        masks["red"] = net.prob(F.reshape(-1, F.shape[-1])).reshape(img.shape[:2]) > 0.5
     keep = np.zeros(img.shape[:2], np.uint8)                  # only look inside the calibration square
     cv2.fillPoly(keep, [np.round(field_box_px(A, calib)).astype(np.int32)], 1)
     for blob in found["blobs"].values():                      # and not at the squares themselves
@@ -551,6 +564,7 @@ def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=0.12):
             "A": A, "masks": masks, "poly_px": poly_px, "plan_fence_x": pfx, "plan_fence_y": pfy}
 
 
+SEGMENTER = "colour"        # "colour" thresholds, or case 19's learned "model" (--segmenter)
 FENCE_CLEARANCE_M = 0.3     # a hexagon centre must be this far inside the fence, or the hexagon counts as no-go:
                             # about the QDrone 2's half-width plus how far it drifts while it holds a photo
 
@@ -928,7 +942,7 @@ def plot_trajectory(trace, p, inp, scale, out_dir, field):
 # --------------------------------------------------------------------------- main
 
 def main():
-    global FENCE_CLEARANCE_M
+    global FENCE_CLEARANCE_M, SEGMENTER
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", choices=["simulate", "qlabs", "qlabs-shape"], default="simulate")
     ap.add_argument("--field", choices=["test_field", "real_field"], default="test_field",
@@ -949,12 +963,14 @@ def main():
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drone flies (on by default in QLabs)")
     ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
+    ap.add_argument("--segmenter", choices=["colour", "model"], default="colour",
+                    help="find no-go pixels by colour thresholds or with case 19's learned model")
     ap.add_argument("--fence-clearance", type=float, default=FENCE_CLEARANCE_M,
                     help="a hexagon centre closer than this to the fence (m) counts as no-go")
     ap.add_argument("--survey", choices=["drone", "camera"], default="drone",
                     help="qlabs: who takes the overview photo, the QDrone 2 climbing above the field or a camera up there")
     a = ap.parse_args()
-    fs.BUILDINGS, FENCE_CLEARANCE_M = a.buildings, a.fence_clearance
+    fs.BUILDINGS, FENCE_CLEARANCE_M, SEGMENTER = a.buildings, a.fence_clearance, a.segmenter
     out_dir = os.path.join(HERE, "out", a.backend)
     os.makedirs(out_dir, exist_ok=True)
 

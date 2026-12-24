@@ -1,0 +1,203 @@
+{
+ "fov_h_deg": 70.0,
+ "fov_v_deg": 55.4,
+ "pixels": [
+  640,
+  480
+ ],
+ "margin": 0.15,
+ "rows": [
+  {
+   "field": "test_field",
+   "height_m": 0.75,
+   "hex_radius_m": 0.387,
+   "footprint_m": [
+    1.05,
+    0.79
+   ],
+   "cm_per_pixel": 0.16,
+   "hexagons": 346,
+   "flights": 9,
+   "tour_m": 257.8,
+   "energy": 1495.6,
+   "flying_min_one_drone": 16.3,
+   "planning_s": 41.8
+  },
+  {
+   "field": "test_field",
+   "height_m": 1.0,
+   "hex_radius_m": 0.515,
+   "footprint_m": [
+    1.4,
+    1.05
+   ],
+   "cm_per_pixel": 0.22,
+   "hexagons": 197,
+   "flights": 7,
+   "tour_m": 198.2,
+   "energy": 1162.2,
+   "flying_min_one_drone": 10.3,
+   "planning_s": 19.2
+  },
+  {
+   "field": "test_field",
+   "height_m": 1.5,
+   "hex_radius_m": 0.773,
+   "footprint_m": [
+    2.1,
+    1.58
+   ],
+   "cm_per_pixel": 0.33,
+   "hexagons": 91,
+   "flights": 5,
+   "tour_m": 132.6,
+   "energy": 778.8,
+   "flying_min_one_drone": 5.7,
+   "planning_s": 6.8
+  },
+  {
+   "field": "test_field",
+   "height_m": 2.0,
+   "hex_radius_m": 1.031,
+   "footprint_m": [
+    2.8,
+    2.1
+   ],
+   "cm_per_pixel": 0.44,
+   "hexagons": 54,
+   "flights": 4,
+   "tour_m": 105.3,
+   "energy": 587.2,
+   "flying_min_one_drone": 4.1,
+   "planning_s": 4.0
+  },
+  {
+   "field": "test_field",
+   "height_m": 2.5,
+   "hex_radius_m": 1.289,
+   "footprint_m": [
+    3.5,
+    2.63
+   ],
+   "cm_per_pixel": 0.55,
+   "hexagons": 35,
+   "flights": 3,
+   "tour_m": 84.8,
+   "energy": 466.1,
+   "flying_min_one_drone": 3.1,
+   "planning_s": 1.7
+  },
+  {
+   "field": "test_field",
+   "height_m": 3.0,
+   "hex_radius_m": 1.546,
+   "footprint_m": [
+    4.2,
+    3.15
+   ],
+   "cm_per_pixel": 0.66,
+   "hexagons": 24,
+   "flights": 2,
+   "tour_m": 72.3,
+   "energy": 365.1,
+   "flying_min_one_drone": 2.4,
+   "planning_s": 1.3
+  },
+  {
+   "field": "real_field",
+   "height_m": 0.75,
+   "hex_radius_m": 0.387,
+   "footprint_m": [
+    1.05,
+    0.79
+   ],
+   "cm_per_pixel": 0.16,
+   "hexagons": 589,
+   "flights": 17,
+   "tour_m": 429.2,
+   "energy": 2893.6,
+   "flying_min_one_drone": 27.6,
+   "planning_s": 118.5
+  },
+  {
+   "field": "real_field",
+   "height_m": 1.0,
+   "hex_radius_m": 0.515,
+   "footprint_m": [
+    1.4,
+    1.05
+   ],
+   "cm_per_pixel": 0.22,
+   "hexagons": 331,
+   "flights": 14,
+   "tour_m": 329.4,
+   "energy": 2237.6,
+   "flying_min_one_drone": 17.5,
+   "planning_s": 49.1
+  },
+  {
+   "field": "real_field",
+   "height_m": 1.5,
+   "hex_radius_m": 0.773,
+   "footprint_m": [
+    2.1,
+    1.58
+   ],
+   "cm_per_pixel": 0.33,
+   "hexagons": 149,
+   "flights": 8,
+   "tour_m": 207.6,
+   "energy": 1422.8,
+   "flying_min_one_drone": 9.2,
+   "planning_s": 16.9
+  },
+  {
+   "field": "real_field",
+   "height_m": 2.0,
+   "hex_radius_m": 1.031,
+   "footprint_m": [
+    2.8,
+    2.1
+   ],
+   "cm_per_pixel": 0.44,
+   "hexagons": 86,
+   "flights": 6,
+   "tour_m": 166.1,
+   "energy": 1081.3,
+   "flying_min_one_drone": 6.4,
+   "planning_s": 8.4
+  },
+  {
+   "field": "real_field",
+   "height_m": 2.5,
+   "hex_radius_m": 1.289,
+   "footprint_m": [
+    3.5,
+    2.63
+   ],
+   "cm_per_pixel": 0.55,
+   "hexagons": 57,
+   "flights": 5,
+   "tour_m": 136.1,
+   "energy": 912.0,
+   "flying_min_one_drone": 5.0,
+   "planning_s": 2.8
+  },
+  {
+   "field": "real_field",
+   "height_m": 3.0,
+   "hex_radius_m": 1.546,
+   "footprint_m": [
+    4.2,
+    3.15
+   ],
+   "cm_per_pixel": 0.66,
+   "hexagons": 41,
+   "flights": 4,
+   "tour_m": 125.9,
+   "energy": 694.1,
+   "flying_min_one_drone": 4.3,
+   "planning_s": 2.3
+  }
+ ]
+}

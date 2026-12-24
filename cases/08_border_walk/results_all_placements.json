@@ -1,0 +1,124 @@
+{
+ "Test field": {
+  "placements": 3150,
+  "most_hexagons": {
+   "hexagons": 234,
+   "area_coverage": 0.913,
+   "border_coverage": 0.7003,
+   "rotation": 32.0
+  },
+  "most_border": {
+   "hexagons": 229,
+   "area_coverage": 0.9029,
+   "border_coverage": 0.717,
+   "rotation": 36.0
+  },
+  "within_1pct_most_border": {
+   "hexagons": 232,
+   "area_coverage": 0.9101,
+   "border_coverage": 0.7053,
+   "rotation": 32.0
+  },
+  "pareto_front": [
+   {
+    "hexagons": 234,
+    "area_coverage": 0.913,
+    "border_coverage": 0.7003,
+    "rotation": 32.0
+   },
+   {
+    "hexagons": 233,
+    "area_coverage": 0.9142,
+    "border_coverage": 0.703,
+    "rotation": 32.0
+   },
+   {
+    "hexagons": 232,
+    "area_coverage": 0.9101,
+    "border_coverage": 0.7053,
+    "rotation": 32.0
+   },
+   {
+    "hexagons": 229,
+    "area_coverage": 0.9029,
+    "border_coverage": 0.717,
+    "rotation": 36.0
+   }
+  ],
+  "cases_1_2": {
+   "hexagons": 235,
+   "border_coverage": 0.6953582694907616
+  },
+  "seconds": 451.0
+ },
+ "Real field": {
+  "placements": 4440,
+  "most_hexagons": {
+   "hexagons": 409,
+   "area_coverage": 0.9121,
+   "border_coverage": 0.656,
+   "rotation": 32.0
+  },
+  "most_border": {
+   "hexagons": 395,
+   "area_coverage": 0.8854,
+   "border_coverage": 0.7656,
+   "rotation": 0.0
+  },
+  "within_1pct_most_border": {
+   "hexagons": 406,
+   "area_coverage": 0.9072,
+   "border_coverage": 0.6869,
+   "rotation": 20.0
+  },
+  "pareto_front": [
+   {
+    "hexagons": 409,
+    "area_coverage": 0.9121,
+    "border_coverage": 0.656,
+    "rotation": 32.0
+   },
+   {
+    "hexagons": 406,
+    "area_coverage": 0.9072,
+    "border_coverage": 0.6869,
+    "rotation": 20.0
+   },
+   {
+    "hexagons": 403,
+    "area_coverage": 0.9008,
+    "border_coverage": 0.712,
+    "rotation": 12.0
+   },
+   {
+    "hexagons": 402,
+    "area_coverage": 0.8993,
+    "border_coverage": 0.7151,
+    "rotation": 0.0
+   },
+   {
+    "hexagons": 401,
+    "area_coverage": 0.8981,
+    "border_coverage": 0.7172,
+    "rotation": 0.0
+   },
+   {
+    "hexagons": 397,
+    "area_coverage": 0.8959,
+    "border_coverage": 0.7385,
+    "rotation": 16.0
+   },
+   {
+    "hexagons": 395,
+    "area_coverage": 0.8854,
+    "border_coverage": 0.7656,
+    "rotation": 0.0
+   }
+  ],
+  "cases_1_2": {
+   "hexagons": 404,
+   "border_coverage": 0.693127147766323
+  },
+  "seconds": 1681.8
+ }
+}

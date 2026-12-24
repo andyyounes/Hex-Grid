@@ -119,5 +119,72 @@ def run():
     return out
 
 
+def run_all():
+    """Border-strip coverage scored for every placement of the border walk, not only the finalists: the full
+    trade-off between hexagons in one path and border coverage (the Pareto front)."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    res = {}
+    for label, kind in (("Test field", "test"), ("Real field", "real")):
+        t0 = time.perf_counter()
+        mask, fx, fy, placement = load(kind)
+        r = hp.radius
+        rows = []
+        for (x0, y0, nx_, ny_) in walk_points(fx, fy, r):
+            for delta in (r / 2, np.sqrt(3) * r / 2):
+                ax, ay = x0 + delta * nx_, y0 + delta * ny_
+                for phi in np.arange(0, 60, 4.0):
+                    sx, sy = ax - hp.field_size / 2, ay - hp.field_size / 2
+                    g = hp.build_waypoint_graph(mask, fx, fy, sx, sy, float(phi))
+                    comp = hp.largest_component(g["adj"])
+                    cov, border = hp.area_coverage(g, mask, fx, fy, comp)
+                    rows.append((len(comp), float(cov), float(border), sx, sy, float(phi)))
+        A = np.array(rows)
+        best_n = A[:, 0].max()
+        old = max((x for x in rows if x[0] == best_n), key=lambda x: x[2])       # most hexagons, then border
+        top_border = max(rows, key=lambda x: (x[2], x[0]))                        # most border, then hexagons
+        # Pareto front: no other placement has both more hexagons and more border coverage
+        order = sorted(rows, key=lambda x: (-x[0], -x[2]))
+        front, best_b = [], -1.0
+        for x in order:
+            if x[2] > best_b + 1e-9:
+                front.append(x)
+                best_b = x[2]
+        # a balanced pick: at most 1% fewer hexagons than the best, then the most border
+        bal = max((x for x in rows if x[0] >= 0.99 * best_n), key=lambda x: (x[2], x[0]))
+        opt = placement["optimized"]
+        key = lambda x: {"hexagons": int(x[0]), "area_coverage": round(x[1], 4), "border_coverage": round(x[2], 4),
+                         "rotation": x[5]}
+        res[label] = {"placements": len(rows), "most_hexagons": key(old), "most_border": key(top_border),
+                      "within_1pct_most_border": key(bal), "pareto_front": [key(x) for x in front],
+                      "cases_1_2": {"hexagons": opt["hexagons_in_one_path"], "border_coverage": opt["border_coverage"]},
+                      "seconds": round(time.perf_counter() - t0, 1)}
+        print(f"{label}: {len(rows)} placements scored in {res[label]['seconds']} s; most hexagons {key(old)}; "
+              f"most border {key(top_border)}; within 1% {key(bal)}; front of {len(front)}")
+        fig, ax = plt.subplots(figsize=(6.4, 4.2))
+        ax.scatter(A[:, 0], 100 * A[:, 2], s=4, color="#bbbbbb", label="every placement of the border walk")
+        F = np.array(front)
+        ax.plot(F[:, 0], 100 * F[:, 2], "o-", color="#2ba39a", ms=4, label="best trade-offs (Pareto front)")
+        ax.plot(opt["hexagons_in_one_path"], 100 * opt["border_coverage"], "*", color="#e0464e", ms=12,
+                label="cases 1-2 pick")
+        ax.plot(bal[0], 100 * bal[2], "D", color="#2f3f6b", ms=7, label="within 1% of the most hexagons")
+        ax.set_xlabel("hexagons in one path")
+        ax.set_ylabel("border strip covered (%)")
+        ax.set_xlim(0.9 * best_n, best_n + 3)
+        ax.set_title(f"{label}: hexagons against border coverage", fontsize=10)
+        ax.legend(fontsize=7, loc="lower left")
+        ax.grid(alpha=0.3)
+        fig.tight_layout()
+        fig.savefig(os.path.join(HERE, "charts", f"{kind}_field_border_walk_3_pareto.png"), dpi=130)
+        plt.close(fig)
+    with open(os.path.join(HERE, "results_all_placements.json"), "w") as f:
+        json.dump(res, f, indent=1)
+    return res
+
+
 if __name__ == "__main__":
-    run()
+    if "--all" in sys.argv:
+        run_all()
+    else:
+        run()

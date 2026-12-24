@@ -1,0 +1,18 @@
+{
+ "test_field": {
+  "models": 47,
+  "base_m": [
+   176.15,
+   168.5
+  ],
+  "size_m": 300.0
+ },
+ "real_field": {
+  "models": 107,
+  "base_m": [
+   210.0,
+   240.41
+  ],
+  "size_m": 400.0
+ }
+}

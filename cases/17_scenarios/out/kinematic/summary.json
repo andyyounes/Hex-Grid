@@ -1330,13 +1330,13 @@
     "found": 29,
     "total": 29,
     "buildings": 3,
-    "fence_iou": 0.953
+    "fence_iou": 0.957
    },
    "two drones merged": {
     "found": 29,
     "total": 29,
     "buildings": 3,
-    "fence_iou": 0.963
+    "fence_iou": 0.968
    }
   },
   {
@@ -1352,7 +1352,7 @@
     "found": 29,
     "total": 29,
     "buildings": 3,
-    "fence_iou": 0.963
+    "fence_iou": 0.971
    }
   },
   {
@@ -1362,29 +1362,29 @@
     "found": 21,
     "total": 29,
     "buildings": 3,
-    "fence_iou": 0.277
+    "fence_iou": 0.44
    },
    "two drones merged": {
     "found": 29,
     "total": 29,
     "buildings": 3,
-    "fence_iou": 0.336
+    "fence_iou": 0.379
    }
   },
   {
    "light": 0.3,
    "glare": true,
    "one drone": {
-    "found": 17,
+    "found": 20,
     "total": 29,
     "buildings": 3,
-    "fence_iou": 0.364
+    "fence_iou": 0.378
    },
    "two drones merged": {
     "found": 26,
     "total": 29,
     "buildings": 3,
-    "fence_iou": 0.335
+    "fence_iou": 0.618
    }
   }
  ],
@@ -2992,7 +2992,7 @@
     "found": 61,
     "total": 61,
     "buildings": 3,
-    "fence_iou": 0.957
+    "fence_iou": 0.959
    },
    "two drones merged": {
     "found": 61,
@@ -3008,45 +3008,45 @@
     "found": 61,
     "total": 61,
     "buildings": 3,
-    "fence_iou": 0.963
+    "fence_iou": 0.962
    },
    "two drones merged": {
     "found": 61,
     "total": 61,
     "buildings": 3,
-    "fence_iou": 0.964
+    "fence_iou": 0.965
    }
   },
   {
    "light": 0.45,
    "glare": true,
    "one drone": {
-    "found": 25,
+    "found": 27,
     "total": 61,
     "buildings": 2,
-    "fence_iou": 0.213
+    "fence_iou": 0.376
    },
    "two drones merged": {
-    "found": 58,
+    "found": 59,
     "total": 61,
     "buildings": 2,
-    "fence_iou": 0.396
+    "fence_iou": 0.662
    }
   },
   {
    "light": 0.3,
    "glare": true,
    "one drone": {
-    "found": 20,
+    "found": 23,
     "total": 61,
     "buildings": 2,
-    "fence_iou": 0.208
+    "fence_iou": 0.302
    },
    "two drones merged": {
     "found": 58,
     "total": 61,
     "buildings": 2,
-    "fence_iou": 0.415
+    "fence_iou": 0.451
    }
   }
  ]

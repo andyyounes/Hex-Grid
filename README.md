@@ -43,6 +43,10 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/15_fleet_auction`](cases/15_fleet_auction) | several drones: the scout photographs and plans, each drone gets its own zone, they keep apart by height and clear climb columns, and the others take over a broken drone's work by auction |
 | [`cases/16_charging`](cases/16_charging) | charging on the pads instead of battery swaps, with fewer chargers than drones: charge only what the next flight needs, and book flights and chargers together |
 | [`cases/17_scenarios`](cases/17_scenarios) | seven scenarios and how the drones coordinate: a tractor crossing the field, a radio shadow, one charger for five drones, rising wind, a tired battery, hotspots first, and dusk with sun glare |
+| [`cases/18_camera_footprint`](cases/18_camera_footprint) | the hexagon size from the camera's footprint at each flying height, and what it does to photo stops, flights and minutes |
+| [`cases/19_learned_segmentation`](cases/19_learned_segmentation) | a small calibrated segmentation model: per hexagon, how much of it is no-go and how unsure the model is (glare), kept apart |
+| [`cases/20_rl_new_fields`](cases/20_rl_new_fields) | a reinforcement learning placement policy that reads the field and is tested on fields it never saw (it doesn't beat random yet) |
+| [`cases/21_gazebo`](cases/21_gazebo) | Gazebo worlds of both fields for ArduPilot SITL, lined up with case 11's GPS missions, and a script that flies and logs them |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -73,6 +77,10 @@ python cases/15_fleet_auction/auction.py                  # share the flights by
 python cases/15_fleet_auction/plot_auction.py
 python cases/16_charging/charging.py                       # charging, fewer chargers than drones
 python cases/17_scenarios/scenarios.py                     # the seven scenarios, baseline against coordinated
+python cases/18_camera_footprint/footprint.py              # hexagon size from the flying height
+python cases/19_learned_segmentation/learned_seg.py        # calibrated segmentation, partly no-go against unsure
+python cases/20_rl_new_fields/rl_new_fields.py             # a placement policy for new fields
+python cases/21_gazebo/gazebo_world.py                     # Gazebo worlds (then fly_missions.py, see its README)
 python cases/17_scenarios/plot_scenarios.py
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
@@ -326,15 +334,18 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [ ] **Simulation in Gazebo** (other option)
   - [x] Choose the stack: ArduPilot SITL with Gazebo, since the mission files load in it and in QGroundControl
   - [x] Turn hexagon centres into GPS waypoints ([case 11](cases/11_mission_export))
-  - [ ] Install ArduPilot SITL and the Gazebo plugin on my computer and build a world from the field image and its no-go zones
+  - [x] Build a Gazebo world of each field, lined up with the GPS missions ([case 21](cases/21_gazebo))
+  - [ ] Install Gazebo Harmonic, ArduPilot SITL and the ardupilot_gazebo plugin on my computer
   - [ ] Fly the shortest and the lowest-energy missions and log time, distance and battery
 - [x] **Web demo** ([demo/index.html](demo/index.html)): upload a field image and see the hexagon grid, no-go zones and the route
-- [ ] Score border coverage for every placement in the border walk, not only the finalists
-- [ ] A reinforcement learning policy that reads the field image, so it carries over to new fields
-- [ ] Separate "partly no-go" from "unsure" in the no-go probability (a calibrated segmentation model)
+- [x] Score border coverage for every placement in the border walk, not only the finalists ([case 8](cases/08_border_walk)): on the real field, 3 fewer hexagons buy 3 points of border coverage
+- [x] A reinforcement learning policy that reads the field image, so it carries over to new fields ([case 20](cases/20_rl_new_fields)): tried with a coarse 8 × 8 view, and it doesn't beat a random placement yet
+  - [ ] Let it see the field at hexagon scale (a convolutional network over the full mask)
+- [x] Separate "partly no-go" from "unsure" in the no-go probability ([case 19](cases/19_learned_segmentation)): a calibrated model (calibration error 0.004), far better than colour thresholds in the dark
+  - [ ] Train it on QLabs photos too, and be more unsure under heavy glare
 - [x] Wind ([case 17](cases/17_scenarios), wind): drones measure the wind from their photo hovers, share it, and re-cut the flights nobody has started so none eats into the reserve
 - [ ] Wind as an asymmetric TSP (as in Alyassi et al.): for a closed tour in a steady wind the headwind and tailwind legs nearly cancel in time, so the energy split mattered more here
-- [ ] Hexagon size from the camera footprint (flight height and field of view)
+- [x] Hexagon size from the camera footprint ([case 18](cases/18_camera_footprint)): r = 0.52 h for the QDrone 2's camera, so at 1.5 m a hexagon can be 0.77 m
 - [x] Several drones sharing fewer charging pads than drones ([case 16](cases/16_charging)): partial charging and booking flights and chargers together
 
 ## References
@@ -392,6 +403,10 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `cases/14_onsite_planning/plan_view.py` | planning window: the plan being made, step by step |
 | `cases/16_charging/charging.py` | charging policies with fewer chargers than drones |
 | `cases/17_scenarios/scenarios.py`, `plot_scenarios.py` | the scenarios (tractor, radio, charger, wind, battery, hotspots, dusk), with the stand-in drones or in QLabs, and their charts |
+| `cases/18_camera_footprint/footprint.py` | hexagon radius from flying height and field of view, replanned at each height |
+| `cases/19_learned_segmentation/learned_seg.py` | the segmentation model, its calibration and the per-hexagon maps (`model.npz` is the trained model) |
+| `cases/20_rl_new_fields/rl_new_fields.py` | REINFORCE across random fields, tested on new ones |
+| `cases/21_gazebo/gazebo_world.py`, `fly_missions.py` | Gazebo world files, and flying case 11's missions in SITL with a log |
 | `cases/13_multi_drone/coordinate.py`, `plot_fleet.py` | several drones at once: flight sharing, departure delays, height layers, safety hold |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |
 | `demo/index.html`, `demo/template.html`, `demo/build_demo.py` | the browser demo, its source and the script that embeds the example fields |
