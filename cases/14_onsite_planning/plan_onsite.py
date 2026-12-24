@@ -2,7 +2,9 @@
 Case 14: plan on site. Before the mission, one photo of the whole field is taken from high above.
 Everything the drone then flies comes from that photo, not from a prepared file:
 
-  1. photo     a camera straight above the field takes one overview image
+  1. photo     the QDrone 2 climbs above the middle of the field until its downward camera sees the
+               whole fence and the three calibration squares, and takes one overview image
+               (a camera above the field is the fallback)
   2. metres    three coloured squares at known places (green +x, magenta +y, yellow -x -y) turn
                pixels into metres with an affine map  [x y]^T = A [u v 1]^T  fitted to the three pairs
   3. segment   red = no-go, blue walls = fence (the walls are closed, the inside is filled, and its
@@ -90,7 +92,7 @@ def render_overview(field, scale, size_px=1024, view_half=None, seed=0):
     return np.clip(a, 0, 255).astype(np.uint8)
 
 
-def qlabs_overview(qlabs, field, scale, size_px=1024, fov=60.0):
+def qlabs_overview(qlabs, field, scale, size_px=640, fov=60.0):
     """Builds the field in QLabs, then takes one photo with a free camera straight above it."""
     from qvl.free_camera import QLabsFreeCamera
     import cv2
@@ -103,10 +105,88 @@ def qlabs_overview(qlabs, field, scale, size_px=1024, fov=60.0):
     cam.set_image_capture_resolution(width=size_px, height=size_px)
     cam.possess()
     time.sleep(1.5)                                          # let the scene finish rendering
-    ok, img = cam.get_image()
+    import threading
+    box = {}
+    worker = threading.Thread(target=lambda: box.update(out=cam.get_image()), daemon=True)
+    worker.start()
+    worker.join(20.0)                                        # never wait for ever on the camera
+    ok, img = box.get("out", (False, None))
     if not ok or img is None:
-        raise SystemExit("The overview camera returned no image.")
+        raise SystemExit("The overview camera sent no image within 20 s. Try --survey drone.")
     return cv2.cvtColor(img, cv2.COLOR_BGR2RGB), height
+
+
+def goto(drone, target, v_max=1.5, tol=0.15, timeout=90.0, dt=0.05, state=None):
+    """Flies the drone to a point with the case 12 PID controller. Returns (position, yaw, velocity)."""
+    ctrl = qm.PID()
+    p, yaw, v, _ = state if state else drone.step([0, 0, 0], dt)
+    t = 0.0
+    while t < timeout:
+        tick = time.time()
+        err = np.array(target, float) - p
+        if np.linalg.norm(err) < tol and np.linalg.norm(v) < 0.15:
+            break
+        p, yaw, v, _ = drone.step(qm.to_body(ctrl(err, v, dt, v_max), yaw), dt)
+        t += dt
+        if hasattr(drone, "show_live"):
+            drone.show_live()
+        if drone.realtime:
+            time.sleep(max(0.0, dt - (time.time() - tick)))
+    return p, yaw, v, False
+
+
+def hold_while(drone, target, busy, state, dt=0.05):
+    """Keeps the drone hovering at target (PID) for as long as busy() is True, e.g. while it plans."""
+    ctrl = qm.PID()
+    p, yaw, v, _ = state
+    while busy():
+        tick = time.time()
+        p, yaw, v, _ = drone.step(qm.to_body(ctrl(np.array(target, float) - p, v, dt, 0.5), yaw), dt)
+        if hasattr(drone, "show_live"):
+            drone.show_live()
+        if drone.realtime:
+            time.sleep(max(0.0, dt - (time.time() - tick)))
+    return p, yaw, v, False
+
+
+def sees_whole_field(rgb, calib):
+    """True when all three calibration squares show and the fence walls stay clear of the image edge."""
+    m = color_masks(rgb)
+    if any(largest_blob_centroid(m[name]) is None for name in calib):
+        return False
+    edge = np.zeros_like(m["blue"])
+    edge[:4], edge[-4:], edge[:, :4], edge[:, -4:] = True, True, True, True
+    return not (m["blue"] & edge).any() and m["blue"].sum() > 50
+
+
+def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0):
+    """The QDrone 2 takes the overview photo itself: it climbs above the middle of the field, a few metres
+    at a time, until its downward camera sees the whole fence and all three calibration squares."""
+    import cv2
+    calib = fs.calibration_points(field, scale)
+    state = None
+    alt = start_alt
+    while alt <= max_alt:
+        drone.overlay = f"survey: climbing to {alt:.0f} m"
+        print(f"climbing to {alt:.0f} m ...", flush=True)
+        state = goto(drone, [0.0, 0.0, alt], state=state)
+        print(f"  at {state[0][2]:.1f} m, taking a test photo", flush=True)
+        state = hold_while(drone, state[0].copy(), lambda t0=time.time(): time.time() - t0 < 1.0, state) \
+            if drone.realtime else state                     # let the drone settle and the image update
+        ok, _, img = drone.drone.get_image(drone.drone.CAMERA_DOWNWARD)
+        if ok and img is not None and img.size:
+            rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+            if sees_whole_field(rgb, calib):
+                print(f"the drone sees the whole field from {alt:.0f} m ({rgb.shape[1]}x{rgb.shape[0]} photo)")
+                drone.overlay = "survey: photo taken, planning"
+                return rgb, alt, state
+            m = color_masks(rgb)
+            print(f"  not all of the field yet (red {int(m['red'].sum())}, blue {int(m['blue'].sum())} pixels,"
+                  f" squares seen {sum(largest_blob_centroid(m[n]) is not None for n in calib)} of 3)", flush=True)
+        else:
+            print("  the downward camera sent no image", flush=True)
+        alt += step
+    return None, None, state
 
 
 # --------------------------------------------------------------------------- 2-3. metres and segmentation
@@ -163,15 +243,27 @@ def inverse(A):
 def fence_from_walls(blue):
     """Closes the blue walls, fills what they enclose, and returns the outline as a pixel polygon."""
     import cv2
-    walls = cv2.morphologyEx(blue.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
-    walls = cv2.dilate(walls, np.ones((3, 3), np.uint8))
-    h, w = walls.shape
-    flood = walls.copy()
-    ff = np.zeros((h + 2, w + 2), np.uint8)
-    cv2.floodFill(flood, ff, (0, 0), 2)
-    inside = ((flood == 0) | (walls == 1)).astype(np.uint8)
-    cnts, _ = cv2.findContours(inside, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
-    c = max(cnts, key=cv2.contourArea)
+    h, w = blue.shape
+    pts = np.column_stack(np.nonzero(blue)[::-1]).astype(np.int32)
+    hull_area = cv2.contourArea(cv2.convexHull(pts)) if len(pts) >= 3 else 0.0
+    c = None
+    for k in (7, 11, 17, 25):                                # close gaps in the walls, more if needed
+        walls = cv2.morphologyEx(blue.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))
+        walls = cv2.dilate(walls, np.ones((3, 3), np.uint8))
+        flood = walls.copy()
+        ff = np.zeros((h + 2, w + 2), np.uint8)
+        cv2.floodFill(flood, ff, (0, 0), 2)
+        inside = ((flood == 0) | (walls == 1)).astype(np.uint8)
+        cnts, _ = cv2.findContours(inside, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        if cnts:
+            c = max(cnts, key=cv2.contourArea)
+            if cv2.contourArea(c) > 0.6 * hull_area:         # the walls closed: the field is filled in
+                break
+            c = None
+    if c is None:                                            # walls never closed: use their convex hull
+        c = cv2.convexHull(pts)
+        inside = np.zeros((h, w), np.uint8)
+        cv2.fillPoly(inside, [c.reshape(-1, 2)], 1)
     poly = cv2.approxPolyDP(c, 0.004 * cv2.arcLength(c, True), True)[:, 0, :]
     return poly.astype(float), inside.astype(bool)
 
@@ -336,14 +428,17 @@ def main():
     ap.add_argument("--live", nargs="*", default=[], choices=["downward", "front", "left", "back", "right", "depth"])
     ap.add_argument("--photos", choices=["downward", "front", "none"], default="downward")
     ap.add_argument("--time-scale", type=float, default=1.0, help="qlabs-shape: faster than real time")
+    ap.add_argument("--survey", choices=["drone", "camera"], default="drone",
+                    help="qlabs: who takes the overview photo, the QDrone 2 climbing above the field or a camera up there")
     a = ap.parse_args()
     out_dir = os.path.join(HERE, "out", a.backend)
     os.makedirs(out_dir, exist_ok=True)
 
-    qlabs = None
+    qlabs = drone = state = None
     calib = fs.calibration_points(a.field, a.scale)
+    survey = "camera" if a.backend != "qlabs" else a.survey
     if a.backend == "simulate":
-        img = render_overview(a.field, a.scale)
+        img, survey, h = render_overview(a.field, a.scale), "drawn", None
     else:
         from qvl.qlabs import QuanserInteractiveLabs
         qlabs = QuanserInteractiveLabs()
@@ -352,16 +447,46 @@ def main():
         qlabs.destroy_all_spawned_actors()
         print(f"placed {fs.build_scene(qlabs, a.field, a.scale, pads=[])} shapes")
         fs.place_calibration(qlabs, a.field, a.scale)
-        img, h = qlabs_overview(qlabs, a.field, a.scale)
-        print(f"overview photo taken from {h:.1f} m")
+        img = None
+        if a.backend == "qlabs":
+            edges, _, _ = fs.field_geometry(a.field, a.scale)
+            half = max(max(abs(c) for e in edges for p_ in e for c in p_), 2.0)
+            takeoff = (0.0, -(half + 2.0))                    # outside the fence, south of the field
+            drone = qm.QLabsDrone(camera=a.camera, base=takeoff, qlabs=qlabs, live=a.live,
+                                  photo_camera=None if a.photos == "none" else a.photos)
+            if survey == "drone":
+                img, h, state = drone_overview(drone, a.field, a.scale)
+                if img is None:
+                    print("the drone could not see the whole field; using the camera above the field instead")
+                    survey = "camera"
+        if img is None:
+            img, h = qlabs_overview(qlabs, a.field, a.scale)
+            if drone is not None:
+                drone.drone.possess(drone.camera)
+        print(f"overview photo taken by the {survey} from {h:.1f} m")
     from PIL import Image
     Image.fromarray(img).save(os.path.join(out_dir, f"overview_{a.field}.png"))
 
     t0 = time.perf_counter()
-    inp = build_planner_inputs(img, calib, a.scale)
-    p = plan(inp["mask"], inp["fence_x"], inp["fence_y"], a.budget, a.battery)
+    box = {}
+
+    def do_plan():
+        box["inp"] = build_planner_inputs(img, calib, a.scale)
+        box["p"] = plan(box["inp"]["mask"], box["inp"]["fence_x"], box["inp"]["fence_y"], a.budget, a.battery)
+
+    if drone is not None and survey == "drone":           # plan while the drone hovers where it took the photo
+        import threading
+        worker = threading.Thread(target=do_plan)
+        worker.start()
+        print("planning while the drone hovers...")
+        state = hold_while(drone, state[0].copy(), worker.is_alive, state)
+        worker.join()
+    else:
+        do_plan()
+    inp, p = box["inp"], box["p"]
     t_plan = time.perf_counter() - t0
-    result = {"field": a.field, "backend": a.backend, "check": check(a.field, a.scale, inp),
+    result = {"field": a.field, "backend": a.backend, "survey": survey,
+              "survey_altitude_m": round(h, 1) if h else None, "check": check(a.field, a.scale, inp),
               "planning_seconds": round(t_plan, 1), "hexagons": p["count"], "flights": len(p["flights"]),
               "tour_length_m": round(p["tour_length"] * a.scale, 1),
               "placement": p["graph"]["placement"], "origin_m": [float(c) for c in inp["origin"]]}
@@ -376,8 +501,7 @@ def main():
     todo = missions[:a.flights] if a.flights else missions
     base = todo[0]["points"][0][:2]
     if a.backend == "qlabs":
-        drone = qm.QLabsDrone(camera=a.camera, base=base, qlabs=qlabs, live=a.live,
-                              photo_camera=None if a.photos == "none" else a.photos)
+        state = goto(drone, [base[0], base[1], a.altitude], state=state)       # from the photo spot to the base
     elif a.backend == "qlabs-shape":
         drone = qm.QLabsShapeDrone(base=base, qlabs=qlabs)
         drone.time_scale = a.time_scale
@@ -387,7 +511,8 @@ def main():
     for i, fl in enumerate(todo, start=1):
         photo_dir = os.path.join(out_dir, "photos", a.field, f"flight_{i:02d}") \
             if a.backend == "qlabs" and a.photos != "none" else None
-        res = qm.fly(drone, fl, a.altitude, a.speed, a.hover, 0.05, photo_dir=photo_dir)
+        in_air = a.backend == "qlabs" and i == 1                 # the first flight starts from the hover
+        res = qm.fly(drone, fl, a.altitude, a.speed, a.hover, 0.05, photo_dir=photo_dir, start=not in_air)
         flown.append({k: res[k] for k in ("completed", "time_s", "flown_m", "collisions", "stops_made", "photos")})
         print(f"flight {i}: {fl['stops']} stops, {res['time_s']:.0f} s, collisions {res['collisions']}, "
               f"photos {res['photos']}, {'done' if res['completed'] else 'NOT completed'}")

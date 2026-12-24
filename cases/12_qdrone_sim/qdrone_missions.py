@@ -404,7 +404,8 @@ def to_body(v_world, yaw):
     return [c * v_world[0] - s * v_world[1], s * v_world[0] + c * v_world[1], v_world[2]]
 
 
-def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop_all=False, photo_dir=None):
+def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop_all=False, photo_dir=None,
+        start=True):
     """Flies one flight. With photo_dir and a drone that has a camera, takes a photo at every hexagon centre
     as soon as the drone has settled there, and lists them in photo_dir/photos.json."""
     pilot = Pilot(flight["points"], alt, v_max, hover_s, pad=pad, controller=controller, stop_all=stop_all, dt=dt)
@@ -413,8 +414,9 @@ def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop
     if can_shoot:
         os.makedirs(photo_dir, exist_ok=True)
     was_hovering = False
-    start = pad if pad is not None else flight["points"][0][:2]
-    drone.start(start[0], start[1])
+    if start:                                      # put the drone on its pad; False = carry on from where it is
+        xy = pad if pad is not None else flight["points"][0][:2]
+        drone.start(xy[0], xy[1])
     p, yaw, v, hit = drone.step([0, 0, 0], dt)
     t, log, collisions = 0.0, [], 0
     while not pilot.done:

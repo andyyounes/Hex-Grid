@@ -6,7 +6,7 @@ In cases 1 to 13 the planner reads a field that was prepared beforehand. Here th
 
 ## Pipeline
 
-1. **Photo.** A camera straight above the field takes one image. In QLabs this is a free camera at height $h = 1.35\,(R + 1.5) / \tan(\text{FOV}/2)$, where $R$ is the field's half-width; with `--backend simulate` the same view is drawn here, rotated by an unknown angle and with shadows, blur and sensor noise.
+1. **Photo.** The QDrone 2 takes off outside the fence and climbs above the middle of the field, 2 m at a time from 6 m. At each height it takes a test photo with its downward camera, and it stops climbing as soon as the photo shows all three calibration squares and a closed fence that doesn't touch the image edge. That photo is the overview. The drone then hovers there while it plans (planning runs in a second thread, the PID keeps the hover) and flies from the hover straight into its first flight. If the drone can't see the whole field by 40 m, a free camera above the field, at height $h = 1.35\,(R + 1.5) / \tan(\text{FOV}/2)$ where $R$ is the field's half-width, takes the photo instead (`--survey camera` uses it from the start). With `--backend simulate` the view is drawn here, rotated by an unknown angle and with shadows, blur and sensor noise.
 2. **Pixels to metres.** Three coloured squares lie just outside the field at known places: green at $(a, 0)$, magenta at $(0, a)$ and yellow at $(-a, -a)$. Their centroids $(u_i, v_i)$ fix an affine map
 
 $$
@@ -30,7 +30,7 @@ python cases/14_onsite_planning/plan_onsite.py --field real_field
 python cases/14_onsite_planning/plan_onsite.py --backend qlabs --field test_field --flights 1 --live downward
 ```
 
-For `--backend qlabs`, open QLabs and the QDrone 2 Plane workspace first. The script builds the field (blue walls, red no-go blocks), places the three calibration squares, takes the overview photo with a free camera, plans, and then flies the QDrone 2 with photos at every hexagon centre. `--backend qlabs-shape` works with a qvl that has no QDrone 2. `--flights -1` stops after planning.
+For `--backend qlabs`, open QLabs and the QDrone 2 Plane workspace first. The script builds the field (blue walls, red no-go blocks), places the three calibration squares, and spawns the QDrone 2 just south of the fence. The drone climbs and prints each height and what its test photo sees, takes the overview photo, hovers while it plans, and then flies the plan with photos at every hexagon centre. `--backend qlabs-shape` works with a qvl that has no QDrone 2. `--flights -1` stops after planning.
 
 Everything goes to `out/<backend>/`: the overview photo, `plan_<field>.json` (the result and every flight in metres), `flown_<field>.json`, the charts, and with `qlabs` the photos.
 
