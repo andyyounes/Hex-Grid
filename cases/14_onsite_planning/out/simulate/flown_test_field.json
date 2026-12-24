@@ -1,0 +1,66 @@
+[
+ {
+  "completed": true,
+  "time_s": 65.55,
+  "flown_m": 19.33,
+  "collisions": 0,
+  "stops_made": 23,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 126.6,
+  "flown_m": 41.27,
+  "collisions": 0,
+  "stops_made": 43,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 118.35,
+  "flown_m": 40.38,
+  "collisions": 0,
+  "stops_made": 40,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 120.55,
+  "flown_m": 38.64,
+  "collisions": 0,
+  "stops_made": 45,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 110.15,
+  "flown_m": 39.47,
+  "collisions": 0,
+  "stops_made": 38,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 103.65,
+  "flown_m": 35.12,
+  "collisions": 0,
+  "stops_made": 38,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 92.7,
+  "flown_m": 28.99,
+  "collisions": 0,
+  "stops_made": 33,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 112.5,
+  "flown_m": 34.35,
+  "collisions": 0,
+  "stops_made": 39,
+  "photos": 0
+ }
+]

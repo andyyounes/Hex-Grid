@@ -39,6 +39,7 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/11_mission_export`](cases/11_mission_export) | every flight as a QGroundControl plan and an ArduPilot waypoint file, ready for SITL and Gazebo |
 | [`cases/12_qdrone_sim`](cases/12_qdrone_sim) | every flight flown by a Quanser QDrone 2 in QLabs (or a stand-in drone) with a PID position controller, stopping at each hexagon centre; flight times fitted to the energy model |
 | [`cases/13_multi_drone`](cases/13_multi_drone) | 2 to 4 QDrones flying the flights at once, kept apart by planned departure times and height layers |
+| [`cases/14_onsite_planning`](cases/14_onsite_planning) | planning on site: one overview photo, segmented into no-go zones and fence, then planned and flown |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -64,6 +65,7 @@ python cases/12_qdrone_sim/analyse.py --backend kinematic
 python cases/12_qdrone_sim/controller_test.py            # P against PID
 python cases/13_multi_drone/coordinate.py                 # several drones at once
 python cases/13_multi_drone/plot_fleet.py
+python cases/14_onsite_planning/plan_onsite.py            # plan from one overview photo, then fly
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
 ```
@@ -295,9 +297,13 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
   - [x] PID position controller that stops at every hexagon centre and holds it against wind
   - [x] Test it with a stand-in drone: 23 of 23 flights finished, no collisions
   - [x] Fit flight time to length, turning and stops, to check the turn cost of 2 per radian
-  - [ ] Run it in QLabs on my computer, retune the PID if needed, and fit the QDrone 2's own turn cost
+  - [x] Fly the real QDrone 2 in QLabs on my computer, with a photo at every hexagon centre and its cameras shown live
+  - [ ] Fly every flight in QLabs and fit the QDrone 2's own turn cost (`analyse.py --backend qlabs`), retuning the PID if needed
   - [ ] Rerun case 4 with that turn cost if it differs from 2
   - [ ] Test emergency stops: return to base or land at the nearest safe hexagon when the battery hits the reserve
+- [x] **Planning on site** ([case 14](cases/14_onsite_planning)): one overview photo, segmented (29 of 29 and 61 of 61 no-go blocks found, fence overlap 99%), then planned and flown
+  - [ ] Run it in QLabs on my computer
+  - [ ] Use the case 2 segmentation model on the overview photo instead of colour thresholds
 - [x] **Several drones at once** ([case 13](cases/13_multi_drone)): height layers keep every pair at least 1 m apart, and three drones cover the real field in 11.3 min instead of 33.2
   - [ ] Fly the fleet in QLabs
   - [ ] Hand a drone's remaining hexagons to the others when it has to land early
@@ -361,6 +367,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `run_cases.py` | runs cases 1-4 into `cases/`, drawing the honeycomb over each field |
 | `cases/05_exact_solver/exact_tsp.py` … `cases/11_mission_export/export_missions.py` | one script per case 5-11 |
 | `cases/12_qdrone_sim/qdrone_missions.py`, `field_scene.py`, `controller_test.py`, `analyse.py` | QDrone 2 flights in QLabs or with a stand-in drone, the QLabs field scene, P against PID, and the fit of flight time |
+| `cases/14_onsite_planning/plan_onsite.py` | on-site planning: overview photo, segmentation, plan, flight |
 | `cases/13_multi_drone/coordinate.py`, `plot_fleet.py` | several drones at once: flight sharing, departure delays, height layers, safety hold |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |
 | `demo/index.html`, `demo/template.html`, `demo/build_demo.py` | the browser demo, its source and the script that embeds the example fields |

@@ -1,0 +1,403 @@
+"""
+Case 14: plan on site. Before the mission, one photo of the whole field is taken from high above.
+Everything the drone then flies comes from that photo, not from a prepared file:
+
+  1. photo     a camera straight above the field takes one overview image
+  2. metres    three coloured squares at known places (green +x, magenta +y, yellow -x -y) turn
+               pixels into metres with an affine map  [x y]^T = A [u v 1]^T  fitted to the three pairs
+  3. segment   red = no-go, blue walls = fence (the walls are closed, the inside is filled, and its
+               outline becomes the fence polygon)
+  4. plan      the planner of cases 1-4: best grid placement (grid search, Monte Carlo, GA), coverage
+               tour around no-go zones, energy 2-opt (length + 2 x turning), battery flights with a
+               20% reserve
+  5. fly       the case 12 PID controller flies the flights (QDrone 2 in QLabs, or a stand-in)
+
+The scene in QLabs is built from a field's results.json, so the photo can be checked against the truth:
+how many no-go blocks were found, and how well the fence matches.
+
+Backends:
+  --backend simulate     the overview photo is drawn here (with noise and blur), the stand-in drone flies
+  --backend qlabs        QLabs builds the field, a free camera takes the photo, the QDrone 2 flies
+  --backend qlabs-shape  as qlabs, but the drone is drawn with basic shapes (qvl without QDrone 2)
+
+Run from the repository root:
+  python cases/14_onsite_planning/plan_onsite.py
+  python cases/14_onsite_planning/plan_onsite.py --backend qlabs --field test_field --flights 1
+"""
+import argparse
+import json
+import math
+import os
+import sys
+import time
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "cases", "12_qdrone_sim"))
+import field_scene as fs  # noqa: E402
+import hex_path_planning as hp  # noqa: E402
+import qdrone_missions as qm  # noqa: E402
+
+COLORS_RGB = {"red": (220, 45, 45), "blue": (26, 64, 217), "green": (26, 204, 26), "magenta": (217, 26, 204),
+              "yellow": (242, 217, 13), "ground": (196, 199, 204), "pad": (28, 28, 32)}
+
+
+# --------------------------------------------------------------------------- 1. photo
+
+def render_overview(field, scale, size_px=1024, view_half=None, seed=0):
+    """A stand-in for the camera above the field: the QLabs scene drawn from straight above, with
+    shadows, sensor noise and blur, and the image rotated by an unknown angle. RGB uint8."""
+    from PIL import Image, ImageDraw, ImageFilter
+    edges, cells, r = fs.field_geometry(field, scale)
+    half = max(max(abs(c) for e in edges for p in e for c in p), 2.0)
+    view_half = view_half or 1.45 * (half + 1.0)
+    rng = np.random.default_rng(seed)
+    yaw = rng.uniform(-25, 25)                               # camera not lined up with the field
+    big = size_px * 2
+
+    def px(x, y):
+        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        xr, yr = c * x - s * y, s * x + c * y
+        return ((xr + view_half) / (2 * view_half) * big, (view_half - yr) / (2 * view_half) * big)
+
+    m_per_px = 2 * view_half / big
+    img = Image.new("RGB", (big, big), COLORS_RGB["ground"])
+    d = ImageDraw.Draw(img)
+    for gx in np.arange(-view_half, view_half, 1.0):         # floor grid, like the QLabs plane
+        d.line([px(gx, -view_half * 2), px(gx, view_half * 2)], fill=(170, 172, 178), width=2)
+        d.line([px(-view_half * 2, gx), px(view_half * 2, gx)], fill=(170, 172, 178), width=2)
+    inner = r * math.sqrt(3) / 2 * 0.95
+    for x, y, nogo in cells:                                 # shadows first, then the blocks
+        if nogo:
+            u, v = px(x + 0.08, y - 0.08)
+            rr = inner / m_per_px
+            d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=(120, 122, 128))
+    for x, y, nogo in cells:
+        if nogo:
+            u, v = px(x, y)
+            rr = inner / m_per_px
+            d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=COLORS_RGB["red"])
+    for (x0, y0), (x1, y1) in edges:
+        d.line([px(x0, y0), px(x1, y1)], fill=COLORS_RGB["blue"], width=max(3, int(0.08 / m_per_px)))
+    for name, (x, y) in fs.calibration_points(field, scale).items():
+        corners = [px(x + sx * 0.25, y + sy * 0.25) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        d.polygon(corners, fill=COLORS_RGB[name])
+    img = img.filter(ImageFilter.GaussianBlur(1.2)).resize((size_px, size_px), Image.BILINEAR)
+    a = np.asarray(img).astype(float) + rng.normal(0, 6, (size_px, size_px, 3))
+    return np.clip(a, 0, 255).astype(np.uint8)
+
+
+def qlabs_overview(qlabs, field, scale, size_px=1024, fov=60.0):
+    """Builds the field in QLabs, then takes one photo with a free camera straight above it."""
+    from qvl.free_camera import QLabsFreeCamera
+    import cv2
+    edges, _, _ = fs.field_geometry(field, scale)
+    half = max(max(abs(c) for e in edges for p in e for c in p), 2.0)
+    height = 1.35 * (half + 1.5) / math.tan(math.radians(fov / 2))
+    cam = QLabsFreeCamera(qlabs)
+    cam.spawn_degrees(location=[0, 0, height], rotation=[0, 90, 0])
+    cam.set_camera_properties(fieldOfView=fov, depthOfField=False, aperture=2.3, focusDistance=10.0)
+    cam.set_image_capture_resolution(width=size_px, height=size_px)
+    cam.possess()
+    time.sleep(1.5)                                          # let the scene finish rendering
+    ok, img = cam.get_image()
+    if not ok or img is None:
+        raise SystemExit("The overview camera returned no image.")
+    return cv2.cvtColor(img, cv2.COLOR_BGR2RGB), height
+
+
+# --------------------------------------------------------------------------- 2-3. metres and segmentation
+
+def hsv(img):
+    a = img.astype(float) / 255.0
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]
+    mx, mn = a.max(-1), a.min(-1)
+    diff = mx - mn + 1e-9
+    h = np.where(mx == r, ((g - b) / diff) % 6, np.where(mx == g, (b - r) / diff + 2, (r - g) / diff + 4)) * 60
+    s = np.where(mx > 0, diff / (mx + 1e-9), 0)
+    return h, s, mx
+
+
+def color_masks(img):
+    h, s, v = hsv(img)
+    vivid = (s > 0.45) & (v > 0.3)
+    return {"red": vivid & ((h < 15) | (h > 345)), "blue": vivid & (h > 205) & (h < 250),
+            "green": vivid & (h > 90) & (h < 150), "magenta": vivid & (h > 285) & (h < 330),
+            "yellow": vivid & (h > 40) & (h < 70)}
+
+
+def largest_blob_centroid(mask):
+    import cv2
+    n, lab, stats, cent = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    if n < 2:
+        return None
+    k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    return cent[k]                                            # (u, v) = (column, row)
+
+
+def pixel_to_world(masks, calib):
+    """Affine map from pixel (u, v) to world (x, y), fitted to the three calibration squares."""
+    src, dst = [], []
+    for name, xy in calib.items():
+        c = largest_blob_centroid(masks[name])
+        if c is None:
+            raise SystemExit(f"The {name} calibration square is not in the photo.")
+        src.append([c[0], c[1], 1.0])
+        dst.append(xy)
+    A = np.linalg.solve(np.array(src), np.array(dst)).T      # 2 x 3
+    return A
+
+
+def apply(A, u, v):
+    return A[0, 0] * u + A[0, 1] * v + A[0, 2], A[1, 0] * u + A[1, 1] * v + A[1, 2]
+
+
+def inverse(A):
+    M = np.vstack([A, [0, 0, 1]])
+    return np.linalg.inv(M)[:2]
+
+
+def fence_from_walls(blue):
+    """Closes the blue walls, fills what they enclose, and returns the outline as a pixel polygon."""
+    import cv2
+    walls = cv2.morphologyEx(blue.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    walls = cv2.dilate(walls, np.ones((3, 3), np.uint8))
+    h, w = walls.shape
+    flood = walls.copy()
+    ff = np.zeros((h + 2, w + 2), np.uint8)
+    cv2.floodFill(flood, ff, (0, 0), 2)
+    inside = ((flood == 0) | (walls == 1)).astype(np.uint8)
+    cnts, _ = cv2.findContours(inside, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    c = max(cnts, key=cv2.contourArea)
+    poly = cv2.approxPolyDP(c, 0.004 * cv2.arcLength(c, True), True)[:, 0, :]
+    return poly.astype(float), inside.astype(bool)
+
+
+def build_planner_inputs(img, calib, scale, margin_m=1.0):
+    """Turns the photo into what the planner takes: a no-go mask and a fence polygon in field units."""
+    import cv2
+    masks = color_masks(img)
+    A = pixel_to_world(masks, calib)
+    poly_px, inside = fence_from_walls(masks["blue"])
+    fx_m, fy_m = apply(A, poly_px[:, 0], poly_px[:, 1])
+    origin = np.array([fx_m.min() - margin_m, fy_m.min() - margin_m])
+    extent = max(fx_m.max() - fx_m.min(), fy_m.max() - fy_m.min()) + 2 * margin_m
+    field_size = int(math.ceil(extent / scale))
+    hp.field_size = field_size
+    n = field_size * hp.pixels_per_unit
+    red = cv2.dilate(masks["red"].astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    cols, rows = np.meshgrid(np.arange(n), np.arange(n))
+    fxu = (cols + 0.5) / hp.pixels_per_unit
+    fyu = field_size - (rows + 0.5) / hp.pixels_per_unit
+    wx, wy = origin[0] + fxu * scale, origin[1] + fyu * scale
+    Ai = inverse(A)
+    u, v = apply(Ai, wx, wy)
+    ui, vi = np.round(u).astype(int), np.round(v).astype(int)
+    ok = (ui >= 0) & (ui < img.shape[1]) & (vi >= 0) & (vi < img.shape[0])
+    mask = np.zeros((n, n), bool)
+    mask[ok] = red[vi[ok], ui[ok]]
+    fence_x = np.r_[(fx_m - origin[0]) / scale, (fx_m[0] - origin[0]) / scale]
+    fence_y = np.r_[(fy_m - origin[1]) / scale, (fy_m[0] - origin[1]) / scale]
+    return {"mask": mask, "fence_x": fence_x, "fence_y": fence_y, "origin": origin, "field_size": field_size,
+            "A": A, "masks": masks, "poly_px": poly_px}
+
+
+# --------------------------------------------------------------------------- 4. plan
+
+def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2):
+    best, searches, _ = hp.optimize_grid_placement(mask, fence_x, fence_y, budget)
+    graph, comp, adj = best["graph"], best["comp"], best["adj"]
+    x, y = graph["x"], graph["y"]
+    nodes = list(comp)
+    dist, prev = hp.all_pairs_shortest(adj, nodes)
+    far = np.isinf(dist)
+    px_, py_ = x[nodes], y[nodes]
+    dist[far] = np.hypot(px_[:, None] - px_[None, :], py_[:, None] - py_[None, :])[far]
+    base_idx = int(np.argmin(dist.max(axis=1)))
+    nn = hp.improve_tour(hp.solve_tsp_nearest_neighbor(dist, base_idx), dist)
+    rot = graph["placement"]["rotation"]
+    bou = hp.improve_tour(hp.boustrophedon_order(nodes, x, y, rot, base_idx), dist)
+    candidates = [hp.energy_two_opt(o, dist, px_, py_, beta) for o in (nn, bou)]
+    e_order = min(candidates, key=lambda o: hp.tour_energy(o, dist, px_, py_, beta)[0])
+    flights = hp.energy_battery_split(e_order, dist, px_, py_, base_idx, beta, battery, reserve)
+    for f in flights:
+        f["route"] = hp.expand_tour(f["order"], nodes, prev)
+        f["stops"] = [nodes[i] for i in f["order"]]
+    return {"graph": graph, "comp": comp, "flights": flights, "base": nodes[base_idx], "searches": searches,
+            "tour_length": hp.calculate_total_distance(e_order, dist), "count": len(comp)}
+
+
+def flights_for_drone(p, origin, scale):
+    """The planned flights as the case 12 controller takes them: points in metres, hover at new stops."""
+    x, y = p["graph"]["x"], p["graph"]["y"]
+    out = []
+    for f in p["flights"]:
+        route = list(f["route"])
+        if route[-1] != route[0]:
+            route.append(route[0])
+        todo = set(f["stops"][1:])
+        pts = []
+        for n in route:
+            pts.append((origin[0] + x[n] * scale, origin[1] + y[n] * scale, n in todo))
+            todo.discard(n)
+        out.append({"points": pts, "nodes": route, "planned_length_m": f["length"] * scale,
+                    "planned_energy": f["energy"], "stops": len(f["stops"]) - 1})
+    return out
+
+
+# --------------------------------------------------------------------------- checks against the truth
+
+def check(field, scale, inp):
+    """How well the photo matched the scene: no-go blocks found, fence overlap (IoU)."""
+    edges, cells, r = fs.field_geometry(field, scale)
+    A, img_masks = inp["A"], inp["masks"]
+    Ai = inverse(A)
+    red = img_masks["red"]
+    m_per_px = float(np.sqrt(abs(np.linalg.det(A[:, :2]))))
+    w = max(1, int(0.5 * r * math.sqrt(3) / 2 * 0.95 / m_per_px))      # half the block's radius, in pixels
+    found = total = 0
+    for x, y, nogo in cells:                 # found = red pixels within half a block radius of its centre
+        if nogo:
+            total += 1
+            u, v = apply(Ai, x, y)
+            ui, vi = int(round(u)), int(round(v))
+            if 0 <= vi < red.shape[0] and 0 <= ui < red.shape[1] and red[max(0, vi - w):vi + w + 1,
+                                                                         max(0, ui - w):ui + w + 1].any():
+                found += 1
+    true_x = np.array([e[0][0] for e in edges] + [edges[0][0][0]])
+    true_y = np.array([e[0][1] for e in edges] + [edges[0][0][1]])
+    gx, gy = np.meshgrid(np.linspace(-15, 15, 300), np.linspace(-15, 15, 300))
+    est = hp.points_in_polygon(gx.ravel(), gy.ravel(), inp["fence_x"] * scale + inp["origin"][0],
+                               inp["fence_y"] * scale + inp["origin"][1])
+    tru = hp.points_in_polygon(gx.ravel(), gy.ravel(), true_x, true_y)
+    iou = float((est & tru).sum() / max(1, (est | tru).sum()))
+    return {"nogo_blocks_found": found, "nogo_blocks": total, "fence_iou": round(iou, 3),
+            "metres_per_pixel": round(m_per_px, 4)}
+
+
+# --------------------------------------------------------------------------- figures
+
+def figures(img, inp, p, scale, out_dir, field, result):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import plot_results as pr
+    fig, axes = plt.subplots(1, 3, figsize=(24, 8))
+    axes[0].imshow(img)
+    axes[0].set_title("1. Overview photo taken before the mission")
+    ov = img.copy().astype(float) / 255
+    m = inp["masks"]
+    ov[m["red"]] = [1, 0.1, 0.1]
+    ov[m["blue"]] = [0.1, 0.3, 1]
+    for k in ("green", "magenta", "yellow"):
+        ov[m[k]] = [1, 1, 1]
+    axes[1].imshow(ov)
+    poly = np.vstack([inp["poly_px"], inp["poly_px"][:1]])
+    axes[1].plot(poly[:, 0], poly[:, 1], "-", color="#ffd166", linewidth=2.5)
+    axes[1].set_title(f"2. Segmented: {result['check']['nogo_blocks_found']} of {result['check']['nogo_blocks']} "
+                      f"no-go blocks found,\nfence overlap {100 * result['check']['fence_iou']:.0f}% with the real fence")
+    ax = axes[2]
+    g = p["graph"]
+    cells = {"x": list(g["all_x"]), "y": list(g["all_y"]), "nogo": [bool(b) for b in g["all_nogo"]]}
+    pr.BACKGROUND = None
+    hp_size = inp["field_size"]
+    pr.hp.field_size = hp_size
+    pr.draw_grid(ax, cells, g["placement"]["rotation"], {"x": list(inp["fence_x"]), "y": list(inp["fence_y"])})
+    colors = plt.cm.tab20(np.linspace(0, 1, max(2, len(p["flights"]))))
+    for f, c in zip(p["flights"], colors):
+        r = f["route"]
+        ax.plot(g["x"][r], g["y"][r], "-", color=c, linewidth=1.6)
+    b = p["base"]
+    ax.plot(g["x"][b], g["y"][b], "*", color="black", markersize=16)
+    ax.set_title(f"3. Planned on site: {p['count']} hexagons in {len(p['flights'])} flights")
+    fig.tight_layout()
+    pr.save_panels(fig, os.path.join(out_dir, f"onsite_{field}.png"), names=["photo", "segmentation", "plan"])
+    plt.close(fig)
+
+
+# --------------------------------------------------------------------------- main
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--backend", choices=["simulate", "qlabs", "qlabs-shape"], default="simulate")
+    ap.add_argument("--field", choices=["test_field", "real_field"], default="test_field",
+                    help="which field to build in the scene (the planner never reads its results.json)")
+    ap.add_argument("--scale", type=float, default=0.25)
+    ap.add_argument("--budget", type=int, default=250, help="grid placements each search may try")
+    ap.add_argument("--battery", type=float, default=250.0, help="flight energy one charge allows (field units), as in cases 1-4")
+    ap.add_argument("--flights", type=int, default=0, help="fly only the first N flights (0 = all, -1 = none)")
+    ap.add_argument("--altitude", type=float, default=1.5)
+    ap.add_argument("--speed", type=float, default=1.0)
+    ap.add_argument("--hover", type=float, default=1.0)
+    ap.add_argument("--camera", choices=["trailing", "overhead", "downward", "front"], default="overhead")
+    ap.add_argument("--live", nargs="*", default=[], choices=["downward", "front", "left", "back", "right", "depth"])
+    ap.add_argument("--photos", choices=["downward", "front", "none"], default="downward")
+    ap.add_argument("--time-scale", type=float, default=1.0, help="qlabs-shape: faster than real time")
+    a = ap.parse_args()
+    out_dir = os.path.join(HERE, "out", a.backend)
+    os.makedirs(out_dir, exist_ok=True)
+
+    qlabs = None
+    calib = fs.calibration_points(a.field, a.scale)
+    if a.backend == "simulate":
+        img = render_overview(a.field, a.scale)
+    else:
+        from qvl.qlabs import QuanserInteractiveLabs
+        qlabs = QuanserInteractiveLabs()
+        if not qlabs.open("localhost"):
+            raise SystemExit("Could not connect to QLabs. Open QLabs and the QDrone 2 Plane workspace first.")
+        qlabs.destroy_all_spawned_actors()
+        print(f"placed {fs.build_scene(qlabs, a.field, a.scale, pads=[])} shapes")
+        fs.place_calibration(qlabs, a.field, a.scale)
+        img, h = qlabs_overview(qlabs, a.field, a.scale)
+        print(f"overview photo taken from {h:.1f} m")
+    from PIL import Image
+    Image.fromarray(img).save(os.path.join(out_dir, f"overview_{a.field}.png"))
+
+    t0 = time.perf_counter()
+    inp = build_planner_inputs(img, calib, a.scale)
+    p = plan(inp["mask"], inp["fence_x"], inp["fence_y"], a.budget, a.battery)
+    t_plan = time.perf_counter() - t0
+    result = {"field": a.field, "backend": a.backend, "check": check(a.field, a.scale, inp),
+              "planning_seconds": round(t_plan, 1), "hexagons": p["count"], "flights": len(p["flights"]),
+              "tour_length_m": round(p["tour_length"] * a.scale, 1),
+              "placement": p["graph"]["placement"], "origin_m": [float(c) for c in inp["origin"]]}
+    print(json.dumps(result, indent=1))
+    figures(img, inp, p, a.scale, out_dir, a.field, result)
+    missions = flights_for_drone(p, inp["origin"], a.scale)
+    with open(os.path.join(out_dir, f"plan_{a.field}.json"), "w") as f:
+        json.dump(result | {"missions": missions}, f)
+
+    if a.flights < 0:
+        return
+    todo = missions[:a.flights] if a.flights else missions
+    base = todo[0]["points"][0][:2]
+    if a.backend == "qlabs":
+        drone = qm.QLabsDrone(camera=a.camera, base=base, qlabs=qlabs, live=a.live,
+                              photo_camera=None if a.photos == "none" else a.photos)
+    elif a.backend == "qlabs-shape":
+        drone = qm.QLabsShapeDrone(base=base, qlabs=qlabs)
+        drone.time_scale = a.time_scale
+    else:
+        drone = qm.KinematicDrone()
+    flown = []
+    for i, fl in enumerate(todo, start=1):
+        photo_dir = os.path.join(out_dir, "photos", a.field, f"flight_{i:02d}") \
+            if a.backend == "qlabs" and a.photos != "none" else None
+        res = qm.fly(drone, fl, a.altitude, a.speed, a.hover, 0.05, photo_dir=photo_dir)
+        flown.append({k: res[k] for k in ("completed", "time_s", "flown_m", "collisions", "stops_made", "photos")})
+        print(f"flight {i}: {fl['stops']} stops, {res['time_s']:.0f} s, collisions {res['collisions']}, "
+              f"photos {res['photos']}, {'done' if res['completed'] else 'NOT completed'}")
+    with open(os.path.join(out_dir, f"flown_{a.field}.json"), "w") as f:
+        json.dump(flown, f, indent=1)
+    if qlabs is not None:
+        if hasattr(drone, "close_live"):
+            drone.close_live()
+        qlabs.close()
+
+
+if __name__ == "__main__":
+    main()

@@ -184,14 +184,17 @@ class QLabsDrone:
     realtime = True
 
     def __init__(self, field=None, scale=0.25, free_markers=False, camera="overhead", base=(0.0, 0.0),
-                 photo_camera="downward", photo_size=None, live=(), live_every=4):
+                 photo_camera="downward", photo_size=None, live=(), live_every=4, qlabs=None):
         from qvl.qlabs import QuanserInteractiveLabs
         from qvl.qdrone2 import QLabsQDrone2
-        self.qlabs = QuanserInteractiveLabs()
-        if not self.qlabs.open("localhost"):
-            raise SystemExit("Could not connect to QLabs. Open QLabs, pick the QDrone 2 Plane workspace, "
-                             "then run this again.")
-        self.qlabs.destroy_all_spawned_actors()
+        if qlabs is not None:                          # an open connection with the scene already built
+            self.qlabs, field = qlabs, None
+        else:
+            self.qlabs = QuanserInteractiveLabs()
+            if not self.qlabs.open("localhost"):
+                raise SystemExit("Could not connect to QLabs. Open QLabs, pick the QDrone 2 Plane workspace, "
+                                 "then run this again.")
+            self.qlabs.destroy_all_spawned_actors()
         if field:
             import field_scene
             print(f"placed {field_scene.build_scene(self.qlabs, field, scale, pads=[base], free_markers=free_markers)} shapes")

@@ -1,6 +1,6 @@
 """
 Builds the field inside a QLabs scene with Quanser's basic shapes:
-  - the fence as low grey walls along every fence edge
+  - the fence as low blue walls along every fence edge (blue so a camera above can tell them from shadows)
   - no-go hexagons as raised red blocks (round, inscribed in the hexagon)
   - free hexagon centres as flat green discs (optional, they are many)
   - the base and one landing pad per drone as flat dark discs
@@ -31,12 +31,12 @@ def field_geometry(field, scale):
     return edges, cells, d["params"]["radius"] * scale
 
 
-def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.25, block_height=0.3):
+def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.25, block_height=0.3, first_id=0):
     """Spawns the field into an open QLabs connection. Returns how many shapes were placed."""
     from qvl.basic_shape import QLabsBasicShape
 
     edges, cells, r = field_geometry(field, scale)
-    n = 0
+    n = first_id
 
     def shape(kind, loc, rot, size, color, collide):
         nonlocal n
@@ -50,7 +50,7 @@ def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.
     for (x0, y0), (x1, y1) in edges:                                   # fence walls
         length = math.dist((x0, y0), (x1, y1))
         shape(QLabsBasicShape.SHAPE_CUBE, [(x0 + x1) / 2, (y0 + y1) / 2, wall_height / 2],
-              [0, 0, math.atan2(y1 - y0, x1 - x0)], [length, 0.05, wall_height], [0.35, 0.35, 0.35], True)
+              [0, 0, math.atan2(y1 - y0, x1 - x0)], [length, 0.08, wall_height], [0.1, 0.25, 0.85], True)
     inner = r * math.sqrt(3) / 2 * 0.95                                  # disc inside each hexagon
     for x, y, nogo in cells:
         if nogo:
@@ -61,4 +61,28 @@ def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.
                   [0.5 * inner, 0.5 * inner, 0.01], [0.2, 0.7, 0.45], False)
     for x, y in pads:                                                    # base and landing pads
         shape(QLabsBasicShape.SHAPE_CYLINDER, [x, y, 0.005], [0, 0, 0], [0.6, 0.6, 0.01], [0.1, 0.1, 0.12], False)
-    return n
+    return n - first_id
+
+
+CALIBRATION = {"green": [0.1, 0.8, 0.1], "magenta": [0.85, 0.1, 0.8], "yellow": [0.95, 0.85, 0.05]}
+
+
+def calibration_points(field, scale):
+    """Three coloured squares just outside the field at known places, so a photo from above can be
+    turned into metres: green on +x, magenta on +y, yellow at (-x, -y)."""
+    edges, _, _ = field_geometry(field, scale)
+    half = max(max(abs(c) for e in edges for p in e for c in p), 2.0)
+    a = half + 1.0
+    return {"green": (a, 0.0), "magenta": (0.0, a), "yellow": (-a, -a)}
+
+
+def place_calibration(qlabs, field, scale, first_id=5000, size=0.5):
+    from qvl.basic_shape import QLabsBasicShape
+    pts = calibration_points(field, scale)
+    for k, (name, (x, y)) in enumerate(pts.items()):
+        s = QLabsBasicShape(qlabs)
+        s.spawn_id(actorNumber=first_id + k, location=[x, y, 0.005], rotation=[0, 0, 0], scale=[size, size, 0.01],
+                   configuration=QLabsBasicShape.SHAPE_CUBE, waitForConfirmation=True)
+        s.set_material_properties(color=CALIBRATION[name], roughness=0.9, metallic=False, waitForConfirmation=False)
+        s.set_enable_collisions(False, waitForConfirmation=False)
+    return pts
