@@ -66,6 +66,7 @@ python cases/12_qdrone_sim/qdrone_missions.py --backend qlabs-shape --field test
 | `--flights` | all | fly only the first N flights |
 | `--markers` | off | also put small green discs on the free hexagon centres |
 | `--camera` | overhead | QLabs view to watch from: `overhead`, `trailing`, `downward` or `front` |
+| `--live` | off | `qlabs`: show drone cameras live in a Python window, e.g. `--live downward front` (also `left`, `back`, `right`, `depth`) |
 | `--photos` | downward | `qlabs`: camera that photographs every hexagon centre: `downward`, `front` or `none` |
 
 The QLabs backend uses the QDrone 2 API: `spawn_id` to place the drone, `set_velocity_and_request_state` to send a velocity and read back position, yaw, velocity and collisions, `set_transform_and_dynamics` to reset it to the base before each flight, and `possess` for the camera ([QDrone 2 library](https://qlabs.quanserdocs.com/en/latest/Objects/qdrone2_library.html)). The scene uses `QLabsBasicShape` (cubes for walls, cylinders for blocks and pads).
@@ -78,7 +79,7 @@ With `--backend qlabs`, the QDrone 2 takes a photo with its downward camera (640
 python cases/12_qdrone_sim/photo_map.py
 ```
 
-builds `photos/<field>/contact_sheet.jpg` (every photo in flight order) and `photos/<field>/photo_map.png` (each photo drawn on its own hexagon over the field). To watch through the drone's own camera while it flies, add `--camera downward` or `--camera front`.
+builds `photos/<field>/contact_sheet.jpg` (every photo in flight order) and `photos/<field>/photo_map.png` (each photo drawn on its own hexagon over the field). To watch through the drone's own camera while it flies, add `--camera downward` or `--camera front` (this switches the QLabs view). To keep the QLabs view and see the cameras at the same time, add `--live downward front`: a Python window shows those cameras side by side about 5 times a second, with time, height, speed and the photo count written on it. In QLabs the downward camera is black and white; the front camera is colour but looks ahead, not down.
 
 ## Controller
 

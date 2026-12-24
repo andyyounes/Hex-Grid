@@ -184,7 +184,7 @@ class QLabsDrone:
     realtime = True
 
     def __init__(self, field=None, scale=0.25, free_markers=False, camera="overhead", base=(0.0, 0.0),
-                 photo_camera="downward", photo_size=(640, 480)):
+                 photo_camera="downward", photo_size=(640, 480), live=(), live_every=4):
         from qvl.qlabs import QuanserInteractiveLabs
         from qvl.qdrone2 import QLabsQDrone2
         self.qlabs = QuanserInteractiveLabs()
@@ -201,8 +201,12 @@ class QLabsDrone:
         self.camera = {"trailing": d.VIEWPOINT_TRAILING, "overhead": d.VIEWPOINT_OVERHEAD,
                        "downward": d.VIEWPOINT_DOWNWARD, "front": d.VIEWPOINT_RGB}[camera]
         self.photo_cam = {"downward": d.CAMERA_DOWNWARD, "front": d.CAMERA_RGB}[photo_camera] if photo_camera else None
-        if self.photo_cam is not None:
-            d.set_image_capture_resolution(self.photo_cam, width=photo_size[0], height=photo_size[1])
+        cams = {"downward": d.CAMERA_DOWNWARD, "front": d.CAMERA_RGB, "left": d.CAMERA_CSI_LEFT,
+                "back": d.CAMERA_CSI_BACK, "right": d.CAMERA_CSI_RIGHT, "depth": d.CAMERA_DEPTH}
+        self.live = [(name, cams[name]) for name in live]
+        self.live_every, self._tick, self.overlay = max(1, live_every), 0, ""
+        for cam in {self.photo_cam, *(c for _, c in self.live)} - {None}:
+            d.set_image_capture_resolution(cam, width=photo_size[0], height=photo_size[1])
         d.possess(self.camera)
 
     def capture(self, path):
@@ -214,6 +218,33 @@ class QLabsDrone:
         if ok and img is not None:
             return bool(cv2.imwrite(path, img))
         return False
+
+    def show_live(self):
+        """Every live_every steps, grabs a frame from each live camera and shows them side by side in one
+        OpenCV window, with the flight status written on top."""
+        if not self.live:
+            return
+        self._tick += 1
+        if self._tick % self.live_every:
+            return
+        import cv2
+        frames = []
+        for name, cam in self.live:
+            ok, _, img = self.drone.get_image(cam)
+            if ok and img is not None:
+                img = cv2.resize(img, (int(img.shape[1] * 360 / img.shape[0]), 360))
+                cv2.putText(img, name, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
+                frames.append(img)
+        if frames:
+            view = cv2.hconcat(frames)
+            cv2.putText(view, self.overlay, (10, view.shape[0] - 15), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+            cv2.imshow("QDrone 2 cameras", view)
+            cv2.waitKey(1)
+
+    def close_live(self):
+        if self.live:
+            import cv2
+            cv2.destroyAllWindows()
 
     def start(self, x, y):
         self.drone.set_transform_and_dynamics(location=[x, y, 0], rotation=[0, 0, 0], enableDynamics=True)
@@ -391,6 +422,10 @@ def fly(drone, flight, alt, v_max, hover_s, dt, pad=None, controller="pid", stop
                                "target": [round(float(c), 3) for c in target],
                                "position": [round(float(c), 3) for c in p]})
         was_hovering = pilot.hovering
+        if hasattr(drone, "show_live"):
+            drone.overlay = (f"t {t:5.1f} s   alt {p[2]:.2f} m   speed {np.linalg.norm(v[:2]):.2f} m/s   "
+                             f"photos {len(photos)}" + ("   HOVER" if pilot.hovering else ""))
+            drone.show_live()
         if drone.realtime:
             time.sleep(max(0.0, dt / getattr(drone, "time_scale", 1.0) - (time.time() - tick)))
     drone.stop()
@@ -421,6 +456,8 @@ def main():
                     "(the fence and red no-go blocks are always built)")
     ap.add_argument("--camera", choices=["trailing", "overhead", "downward", "front"], default="overhead",
                     help="QLabs view to watch the flight from")
+    ap.add_argument("--live", nargs="*", default=[], choices=["downward", "front", "left", "back", "right", "depth"],
+                    help="qlabs: show these drone cameras live in a Python window while it flies, e.g. --live downward front")
     ap.add_argument("--photos", choices=["downward", "front", "none"], default="downward",
                     help="qlabs: camera that takes a photo at every hexagon centre (none to turn it off)")
     ap.add_argument("--controller", choices=["pid", "p"], default="pid")
@@ -437,7 +474,7 @@ def main():
         base = flights[0]["points"][0][:2]
         if a.backend == "qlabs":
             drone = QLabsDrone(field, a.scale, a.markers, a.camera, base,
-                               photo_camera=None if a.photos == "none" else a.photos)
+                               photo_camera=None if a.photos == "none" else a.photos, live=a.live)
         elif a.backend == "qlabs-shape":
             drone = QLabsShapeDrone(field, a.scale, a.markers, base, a.wind)
             drone.time_scale = a.time_scale
@@ -462,6 +499,8 @@ def main():
                   f"hover error {100 * res['hover_error_m_max']:.0f} cm, photos {res['photos']}, collisions {res['collisions']}, "
                   f"{'done' if res['completed'] else 'NOT completed'}")
         if a.backend in ("qlabs", "qlabs-shape"):
+            if hasattr(drone, "close_live"):
+                drone.close_live()
             drone.qlabs.close()
         summary[field] = rows
     with open(os.path.join(HERE, "logs", f"summary_{a.backend}.json"), "w") as f:
