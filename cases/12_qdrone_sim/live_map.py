@@ -8,28 +8,36 @@ import math
 
 import numpy as np
 
-COLORS_HEX = ["#e63946", "#1d3557", "#2a9d8f", "#f4a261", "#9b5de5", "#555555"]
+COLORS_HEX = ["#e63946", "#1d3557", "#2a9d8f", "#f4a261", "#9b5de5", "#8d6e63", "#00b4d8", "#555555"]
 BGR = [tuple(int(h[i:i + 2], 16) for i in (5, 3, 1)) for h in COLORS_HEX]
 
 
 class LiveMap:
     def __init__(self, field, scale, hexes, rotation=0.0, hex_radius_m=0.5, size=640, every=5,
-                 title="Live map", pads=()):
+                 title="Live map", pads=(), nogo=(), skipped=()):
         """hexes: {node: (x, y)} hexagon centres in metres. The fence comes from the scene (field_scene)."""
         import field_scene as fs
         edges, _, _ = fs.field_geometry(field, scale)
-        pts = [p for e in edges for p in e] + list(hexes.values()) + list(pads)
+        pts = [p for e in edges for p in e] + list(hexes.values()) + list(pads) + list(nogo)
         xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        self.lo = np.array([min(xs) - 1.0, min(ys) - 1.0])
         span = max(max(xs) - min(xs), max(ys) - min(ys)) + 2.0
+        self.lo = np.array([(max(xs) + min(xs)) / 2 - span / 2, (max(ys) + min(ys)) / 2 - span / 2])  # centred
         self.size, self.k, self.every, self.title = size, (size - 60) / span, max(1, every), title
+        self.top = 70                                               # room for the legend above the map
         self.hexes, self.rot, self.r = dict(hexes), rotation, hex_radius_m
         self.trails, self.tick, self.done = {}, 0, {}
         import cv2
         self.cv2 = cv2
-        self.base = np.full((size, size, 3), 255, np.uint8)
+        self.base = np.full((size + self.top, size, 3), 255, np.uint8)
+        for xy in nogo:                                              # no-go: trees, lakes, buildings
+            cv2.fillPoly(self.base, [self._hex_at(xy)], (150, 150, 150), cv2.LINE_AA)
+        for xy in skipped:                                           # free but cut off from the rest
+            cv2.polylines(self.base, [self._hex_at(xy)], True, (150, 150, 150), 1, cv2.LINE_AA)
+            q = self.px(xy)
+            cv2.line(self.base, (q[0] - 4, q[1] - 4), (q[0] + 4, q[1] + 4), (150, 150, 150), 1)
         for n in self.hexes:
             cv2.polylines(self.base, [self._hex(n)], True, (205, 205, 205), 1, cv2.LINE_AA)
+        self.n_nogo, self.n_skip = len(nogo), len(skipped)
         for a, b in edges:
             cv2.line(self.base, self.px(a), self.px(b), (0, 0, 0), 2, cv2.LINE_AA)
         for i, p in enumerate(pads):
@@ -39,10 +47,13 @@ class LiveMap:
 
     def px(self, p):
         return (int(round(30 + (p[0] - self.lo[0]) * self.k)),
-                int(round(self.size - 30 - (p[1] - self.lo[1]) * self.k)))
+                int(round(self.top + self.size - 30 - (p[1] - self.lo[1]) * self.k)))
 
     def _hex(self, n):
-        x, y = self.hexes[n]
+        return self._hex_at(self.hexes[n])
+
+    def _hex_at(self, xy):
+        x, y = xy
         t = np.deg2rad(self.rot) + np.arange(6) * math.pi / 3
         return np.array([self.px((x + 0.96 * self.r * math.cos(a), y + 0.96 * self.r * math.sin(a))) for a in t],
                         np.int32)
@@ -83,6 +94,15 @@ class LiveMap:
             cv2.putText(img, f"{p[2]:.1f} m", (q[0] + 11, q[1] - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.4,
                         BGR[i % len(BGR)], 1, cv2.LINE_AA)
         y = 18
+        lx = self.size - 230                                         # legend
+        for k_, (txt, fill, edge) in enumerate([("still to photograph", (255, 255, 255), (170, 170, 170)),
+                                                ("no-go: trees, lakes, buildings", (150, 150, 150), (150, 150, 150)),
+                                                ("photographed (drone colour)", tuple(int(255 - 0.45 * (255 - c))
+                                                                                      for c in BGR[0]), (170, 170, 170))]):
+            yy = 12 + 18 * k_
+            cv2.rectangle(img, (lx, yy), (lx + 12, yy + 12), fill, -1)
+            cv2.rectangle(img, (lx, yy), (lx + 12, yy + 12), edge, 1)
+            cv2.putText(img, txt, (lx + 18, yy + 11), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (0, 0, 0), 1, cv2.LINE_AA)
         head = f"{len(self.done)} of {len(self.hexes)} hexagons photographed"
         if t is not None:
             head = f"t = {t / 60:.1f} min   " + head

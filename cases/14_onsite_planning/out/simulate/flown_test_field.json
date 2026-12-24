@@ -1,58 +1,66 @@
 [
  {
   "completed": true,
-  "time_s": 112.65,
-  "flown_m": 37.78,
+  "time_s": 79.2,
+  "flown_m": 23.75,
   "collisions": 0,
-  "stops_made": 39,
+  "stops_made": 28,
   "photos": 0
  },
  {
   "completed": true,
-  "time_s": 102.25,
-  "flown_m": 37.69,
-  "collisions": 0,
-  "stops_made": 34,
-  "photos": 0
- },
- {
-  "completed": true,
-  "time_s": 121.75,
-  "flown_m": 39.49,
-  "collisions": 0,
-  "stops_made": 42,
-  "photos": 0
- },
- {
-  "completed": true,
-  "time_s": 133.75,
-  "flown_m": 42.16,
-  "collisions": 0,
-  "stops_made": 46,
-  "photos": 0
- },
- {
-  "completed": true,
-  "time_s": 108.2,
-  "flown_m": 38.55,
+  "time_s": 107.0,
+  "flown_m": 35.1,
   "collisions": 0,
   "stops_made": 37,
   "photos": 0
  },
  {
   "completed": true,
-  "time_s": 118.35,
-  "flown_m": 41.25,
+  "time_s": 86.15,
+  "flown_m": 29.83,
+  "collisions": 0,
+  "stops_made": 30,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 114.6,
+  "flown_m": 38.63,
+  "collisions": 0,
+  "stops_made": 39,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 103.2,
+  "flown_m": 32.51,
   "collisions": 0,
   "stops_made": 38,
   "photos": 0
  },
  {
   "completed": true,
-  "time_s": 101.95,
-  "flown_m": 29.94,
+  "time_s": 88.65,
+  "flown_m": 31.59,
   "collisions": 0,
-  "stops_made": 36,
+  "stops_made": 32,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 103.35,
+  "flown_m": 35.92,
+  "collisions": 0,
+  "stops_made": 38,
+  "photos": 0
+ },
+ {
+  "completed": true,
+  "time_s": 132.45,
+  "flown_m": 43.06,
+  "collisions": 0,
+  "stops_made": 46,
   "photos": 0
  }
 ]

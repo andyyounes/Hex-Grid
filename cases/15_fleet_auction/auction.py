@@ -90,20 +90,22 @@ class Times:
 
 # --------------------------------------------------------------------------- sharing the flights out
 
-def zones(tasks, k, base):
-    """Cut the field into k zones with the same number of hexagons: flights sorted by direction from the base."""
+def zones(tasks, k, base, weight=None):
+    """Cut the field into k zones of equal work: flights sorted by direction from the base, then cut where the
+    running total of work (predicted flight time if given, else hexagons) passes 1/k, 2/k, ..."""
     def angle(t):
         xy = np.array([p[:2] for p in t["points"] if p[2]])
         c = xy.mean(axis=0) - np.array(base)
         return math.atan2(c[1], c[0])
     order = sorted(tasks, key=angle)
-    total = sum(len(hexes(t)) for t in tasks)
-    queues, d, done = [[] for _ in range(k)], 0, 0
+    w = {t["id"]: (weight[t["id"]] if weight else len(hexes(t))) for t in tasks}
+    total = sum(w.values())
+    queues, d, done = [[] for _ in range(k)], 0, 0.0
     for t in order:
-        if d < k - 1 and done >= total * (d + 1) / k:
+        if d < k - 1 and done + w[t["id"]] / 2 >= total * (d + 1) / k:
             d += 1
         queues[d].append(t["id"])
-        done += len(hexes(t))
+        done += w[t["id"]]
     return queues
 
 
@@ -154,12 +156,17 @@ class LiveView:
             ok, _, img = dr.get_image(self.cam)
             if not ok or img is None or not img.size:
                 continue
-            img = cv2.resize(img, (int(img.shape[1] * 300 / img.shape[0]), 300))
+            hgt = 300 if len(self.fleet.drones) <= 4 else 180         # smaller tiles with many drones
+            img = cv2.resize(img, (int(img.shape[1] * hgt / img.shape[0]), hgt))
             cv2.putText(img, f"drone {i + 1}", (10, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
-            cv2.putText(img, self.status[i], (10, 288), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
+            cv2.putText(img, self.status[i], (10, hgt - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
             frames.append(img)
         if frames:
-            cv2.imshow("Drone cameras", cv2.hconcat(frames))
+            rows = [cv2.hconcat(frames[i:i + 4]) for i in range(0, len(frames), 4)]
+            if len(rows) > 1 and rows[-1].shape[1] < rows[0].shape[1]:   # pad the last row to the same width
+                pad = np.zeros((rows[-1].shape[0], rows[0].shape[1] - rows[-1].shape[1], 3), np.uint8)
+                rows[-1] = cv2.hconcat([rows[-1], pad])
+            cv2.imshow("Drone cameras", cv2.vconcat(rows))
             cv2.waitKey(1)
 
     def close(self):
@@ -192,7 +199,7 @@ class Scout:
             self.live.show()
 
 
-def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, battery=250.0):
+def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, battery=250.0, show_plan=True):
     """The scout climbs until its downward camera sees the whole field, takes the overview photo, hovers
     there while it segments the photo and plans (case 14), then flies to above its pad at survey height."""
     import threading
@@ -209,14 +216,30 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
     scout.overlay = "planning"
     t0, box = time.perf_counter(), {}
 
+    import plan_view
+    view = plan_view.PlanView(show=show_plan, save_dir=os.path.join(out_dir, "charts"), prefix=f"{field}_")
+    po.PLAN_VIEW.append(view)
+
     def work():
-        box["inp"] = po.build_planner_inputs(img, calib, scale)
-        box["p"] = po.plan(box["inp"]["mask"], box["inp"]["fence_x"], box["inp"]["fence_y"], budget, battery)
+        try:
+            box["inp"] = i_ = po.build_planner_inputs(img, calib, scale)
+            view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
+            near = ((np.mean([q[0] for q in pads]) - i_["origin"][0]) / scale,       # base next to the pads
+                    (np.mean([q[1] for q in pads]) - i_["origin"][1]) / scale)
+            box["p"] = po.plan(i_["mask"], i_["fence_x"], i_["fence_y"], budget, battery, base_near=near,
+                               view=view)
+        except Exception as e:
+            box["error"] = e
 
     worker = threading.Thread(target=work)
     worker.start()
     state = po.hold_while(scout, state[0].copy(), worker.is_alive, state)
     worker.join()
+    view.show()
+    view.close()
+    po.PLAN_VIEW.clear()
+    if "error" in box:
+        raise box["error"]
     if "p" not in box:
         raise SystemExit("Planning failed; see the error above.")
     inp, p = box["inp"], box["p"]
@@ -232,6 +255,7 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
     except Exception as e:
         print(f"could not draw the plan: {e}")
     result["missions"] = po.flights_for_drone(p, inp["origin"], scale)
+    result.update(po.hex_layers(p, inp["origin"], scale))
     with open(os.path.join(out_dir, f"plan_{field}.json"), "w") as f:
         json.dump(result, f)
     scout.overlay = "plan shared, to its pad"
@@ -289,8 +313,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
     def share_out(t):
         nonlocal messages
         ids = sorted(tasks)
-        if method == "zones":
-            q = zones([tasks[i] for i in ids], k, base)
+        if method in ("zones", "zones+auction"):
+            q = zones([tasks[i] for i in ids], k, base, {i: dur[i][0] + SWAP for i in ids})
         elif method == "lpt":
             q = lpt([tasks[i] for i in ids], k, dur)
         else:
@@ -335,7 +359,7 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
         ev = {"t": round(t, 1), "what": f"drone {dr.i + 1} fault, returns to its pad", "drone": dr.i,
               "xy": [round(float(pos[0]), 3), round(float(pos[1]), 3)],
               "unfinished_hexagons": len(lost), "unfinished_flights": [tasks[i]["name"] for i in left]}
-        if method == "auction" and left:
+        if method in ("auction", "zones+auction") and left:
             alive = [d.i for d in drones if d.alive]
             free = {d: projected_free(d, t) for d in alive}
             rlog = []
@@ -391,9 +415,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
     fail_time = None
     if not survey:                                           # the plan is shared at once
         share_out(0.0)
-        est = max(projected_free(e, 0.0) for e in range(k))
-        if fail is not None and fail < k:
-            fail_time = fail_at * est
+        if fail is not None and fail < k:            # part-way through the broken drone's own work
+            fail_time = fail_at * (projected_free(fail, 0.0) - SWAP)
     yaw, vel = [0.0] * k, [np.zeros(3) for _ in range(k)]
     t, holds, hits, min_sep, log, too_close = 0.0, 0, 0, float("inf"), [], 0
     while True:
@@ -404,9 +427,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                 if dr.task == "survey":
                     shared = True
                     share_out(t)
-                    est = max(projected_free(e, t) for e in range(k)) - t
-                    if fail is not None and fail < k:
-                        fail_time = t + fail_at * est
+                    if fail is not None and fail < k:        # part-way through the broken drone's own work
+                        fail_time = t + fail_at * (projected_free(fail, t) - SWAP - t)
                 elif isinstance(dr.task, int):
                     dr.flown.append((dr.task, dr.started, t))
                     dr.ready_at = t + SWAP
@@ -500,9 +522,10 @@ def main():
     ap.add_argument("--backend", choices=["kinematic", "qlabs", "qlabs-shape"], default="kinematic")
     ap.add_argument("--field", choices=["test_field", "real_field", "both"], default="both")
     ap.add_argument("--drones", type=int, default=0, help="fly this many drones (0: compare 2 and 3 drones)")
-    ap.add_argument("--method", choices=["zones", "lpt", "auction", "all"], default="all")
+    ap.add_argument("--method", choices=["zones", "lpt", "auction", "zones+auction", "all"], default="all")
     ap.add_argument("--fault", type=int, default=2, help="drone number that has the fault (0: none)")
-    ap.add_argument("--fault-at", type=float, default=0.4, help="when, as a share of the planned mission time")
+    ap.add_argument("--fault-at", type=float, default=0.4,
+                    help="when, as a share of the broken drone's own planned work")
     ap.add_argument("--no-survey", action="store_true", help="skip the scout's climb and photo hover")
     ap.add_argument("--scale", type=float, default=0.25)
     ap.add_argument("--speed", type=float, default=1.0)
@@ -511,13 +534,17 @@ def main():
     ap.add_argument("--time-scale", type=float, default=1.0)
     ap.add_argument("--live", choices=["downward", "front", "none"], default="downward",
                     help="qlabs: window with every drone's camera side by side")
+    ap.add_argument("--plan-view", choices=["on", "off"], default="on",
+                    help="qlabs: window that shows the scout's plan being made, step by step")
+    ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drones fly (on by default in QLabs)")
     ap.add_argument("--saved-plan", action="store_true",
                     help="qlabs: use case 14's saved plan instead of a new photo and plan by the scout")
     a = ap.parse_args()
+    fs.BUILDINGS = a.buildings
     fields = ["test_field", "real_field"] if a.field == "both" else [a.field]
-    methods = ["zones", "lpt", "auction"] if a.method == "all" else [a.method]
+    methods = ["zones", "lpt", "auction", "zones+auction"] if a.method == "all" else [a.method]
     counts = [a.drones] if a.drones else [2, 3]
     times = Times(a.speed, a.hover)
     out = os.path.join(HERE, "out", a.backend)
@@ -539,7 +566,8 @@ def main():
                         fs.place_calibration(fleet.qlabs, field, a.scale)
                         live = LiveView(fleet, a.live) if a.live != "none" else None
                         po.TRACE.clear()
-                        plan, start = onsite_plan(fleet, field, a.scale, pads, out, live)
+                        plan, start = onsite_plan(fleet, field, a.scale, pads, out, live,
+                                                  show_plan=a.plan_view != "off")
                         survey, height = False, plan["survey_altitude_m"]
                     else:
                         base = plan["missions"][0]["points"][0][:2]
@@ -554,7 +582,8 @@ def main():
                         import live_map as lm
                         hexes = {n: p[:2] for t_ in tasks for n, p in zip(t_["nodes"], t_["points"]) if p[2]}
                         lmap = lm.LiveMap(field, a.scale, hexes, plan.get("placement", {}).get("rotation", 0.0),
-                                          pads=pads, title=f"Live map: {m}, {k} drones")
+                                          pads=pads, title=f"Live map: {m}, {k} drones",
+                                          nogo=plan.get("nogo_m", []), skipped=plan.get("skipped_m", []))
                     r = run(fleet, plan, tasks, m, k, pads, alts, times, a.speed, a.hover, fail=fault,
                             fail_at=a.fault_at, survey=survey, survey_height=height, start=start, live=live,
                             live_map=lmap)

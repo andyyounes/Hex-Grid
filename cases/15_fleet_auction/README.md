@@ -1,4 +1,4 @@
-# Case 15: drones share the on-site plan by auction
+# Case 15: drones share the on-site plan: zones, and an auction when one breaks
 
 Case 14 has one drone take the overview photo, plan on site and fly. Here several drones take part. Drone 1, the scout, climbs until its downward camera sees the whole field, takes the overview photo, and hovers there while it segments the photo and plans (case 14). It then shares the battery flights with the others by radio. The drones have to agree on who flies what, keep out of each other's way, and keep going if one of them breaks.
 
@@ -6,22 +6,23 @@ Case 14 has one drone take the overview photo, plan on site and fly. Here severa
 
 Two layers keep the fleet working together:
 
-1. **Who flies what:** an auction. Each drone bids for each battery flight with the time at which it would finish it, and the lowest bid wins. A drone that breaks broadcasts its unfinished hexagons and the others bid for them again.
+1. **Who flies what:** each drone gets its own connected zone of the field, with the same amount of work (zones + auction, the default in QLabs). A drone that breaks broadcasts its unfinished hexagons and the others bid for them in an auction: each bids the time at which it would finish them, and the lowest bid wins. A pure auction for every flight is compared too.
 2. **Not hitting each other:** one flying height per drone, a clear column of air above a pad before a drone climbs or lands, and the lower number goes first between cruising drones.
 
 In the simulation the drones' messages are counted, not sent: everything runs in one Python script.
 
-![Each drone's share](out/kinematic/charts/shares_test_field_1_auction.png)
+![Each drone's own zone](out/kinematic/charts/shares_test_field_2_zones_auction.png)
 
 ## How the flights are shared
 
-Three ways are compared on the case 14 plans (233 hexagons in 7 flights on the test field, 393 in 14 on the real field; the base hexagon is the take-off point, so 232 and 392 photo stops):
+Four ways are compared on the case 14 plans (228 hexagons in 8 flights on the test field, 382 in 14 on the real field; the base hexagon is the take-off point, so 227 and 381 photo stops):
 
 | | who decides | how |
 |---|---|---|
-| **zones (50/50 split)** | fixed before the mission | The field is cut into one zone per drone, each with the same number of hexagons. Whole flights are grouped by their direction from the base, so each zone is one piece of the field. With two drones this is a 50/50 split. |
+| **zones (50/50 split)** | fixed before the mission | The field is cut into one zone per drone with the same amount of work (predicted flight time). Whole flights are grouped by their direction from the base, so each zone is one piece of the field. With two drones this is a 50/50 split. |
 | **central (LPT)** | a ground computer | Longest flight first to the drone that is free first, as in [case 13](../13_multi_drone). |
 | **auction** | the drones themselves | Every drone bids for every open flight with the time at which it would finish it. The lowest bid wins one flight per round, until every flight is taken. |
+| **zones + auction** | zones first, the drones if one breaks | Zones as above, so each drone keeps to its own piece of the field; when a drone breaks, its unfinished work goes to auction among the others. |
 
 The auction bid of drone $d$ for flight $f$ is
 
@@ -33,10 +34,10 @@ where $F_d$ is the time at which drone $d$ is free, $T_{d,f}$ the predicted time
 
 ## When a drone breaks
 
-Part-way through the mission (at 40% of the planned time), drone 2 has a fault and flies straight back to its pad at its own height.
+Part-way through its own work (at 40% of drone 2's planned flying), drone 2 has a fault and flies straight back to its pad at its own height. Tying the fault to drone 2's own work means it always breaks in the air, even with many drones and only a flight or two each.
 
 * With **zones** or **LPT** the plan was made before take-off, so drone 2's unfinished hexagons are missed.
-* With the **auction**, drone 2 broadcasts what it has not done. That is the rest of its current flight and its queued flights. The rest of a flight keeps the original route, which goes around the no-go zones, but it only stops at the hexagons not yet photographed. The other drones bid for this work with their projected free time, and the winners add it to the end of their queues.
+* With the **auction** or **zones + auction**, drone 2 broadcasts what it has not done. That is the rest of its current flight and its queued flights. The rest of a flight keeps the original route, which goes around the no-go zones, but it only stops at the hexagons not yet photographed. The other drones bid for this work with their projected free time, and the winners add it to the end of their queues.
 
 A central planner that re-plans after the fault would also photograph everything, but only while the ground computer can reach every drone. The auction needs no ground computer.
 
@@ -56,38 +57,43 @@ The scout comes down straight above its pad from survey height, so rule 1 covers
 
 | | test field, no fault | test field, drone 2 fault | real field, no fault | real field, drone 2 fault |
 |---|---|---|---|---|
-| zones (50/50 split) | **7.6 min** | 193 of 232 hexagons, 7.6 min | **11.9 min** | 324 of 392, 11.6 min |
-| central (LPT) | 7.8 min | 171 of 232, 5.6 min | 12.4 min | 342 of 392, 12.4 min |
-| auction | 7.9 min | **232 of 232, 8.3 min** | 12.7 min | **392 of 392, 15.5 min** |
+| zones (50/50 split) | 7.7 min | 201 of 227 hexagons, 7.7 min | **13.0 min** | 315 of 381, 13.0 min |
+| central (LPT) | **7.5 min** | 169 of 227, 7.5 min | 13.1 min | 314 of 381, 13.1 min |
+| auction | 8.1 min, 48 messages | **227 of 227, 9.7 min**, 54 messages | 13.4 min, 84 messages | **381 of 381, 16.1 min**, 92 messages |
+| zones + auction | 7.7 min, 0 messages | **227 of 227, 9.8 min**, 6 messages | **13.0 min**, 0 messages | **381 of 381, 17.1 min**, 8 messages |
 
-With two drones a fault hurts more: zones keep 182 of 232 and 288 of 392 hexagons, LPT 185 and 284, while the auction photographs all of them in 13.1 and 27.1 min.
+With two drones a fault hurts more: zones keep 160 of 227 and 283 of 381 hexagons and LPT 159 and 278, while the auction (16.6 and 27.8 min) and zones + auction (16.3 and 28.3 min) photograph all of them.
 
-* With no fault, the three are within 0.8 min of each other, and the zones happen to come out fastest on both fields. The auction is the slowest by a little: every round it only takes the best bid, while LPT sorts all flights by length first, and the zones keep each drone's flights close together.
-* With a fault, only the auction still photographs every hexagon. It takes longer because the other drones do drone 2's work too, instead of skipping it. (LPT with a fault finishes early on the test field because drone 2's work is simply dropped.)
-* The auction used 42 radio messages on the test field and 84 on the real field, plus 6 and 8 more to re-auction after the fault.
+* With no fault, all four are within 0.6 min of each other. Zones + auction is as fast as zones, needs no messages at all, and keeps each drone in its own piece of the field.
+* With a fault, only the two plans with an auction still photograph every hexagon. They take longer because the other drones do drone 2's work too, instead of skipping it.
+* The pure auction is a little faster after a fault (the work was spread more evenly to start with), but it sends 48 to 92 messages and its drones fly all over the field. Zones + auction needs only the messages for the one re-auction.
 
-![Test field schedule with a fault](out/kinematic/charts/fault_schedule_test_field_3_auction.png)
+More drones isn't always faster: with 7 drones on the test field the mission takes 9.0 min, longer than with 3, because there are only 8 flights to share and the climbs to the higher flying heights (up to 7.5 m) and the waits for clear air above the pads cost more than the extra drones save.
+
+![Test field schedule with a fault](out/kinematic/charts/fault_schedule_test_field_4_zones_auction.png)
 
 ![Test field with a fault, LPT](out/kinematic/charts/fault_map_test_field_2_lpt.png)
 
-![Test field with a fault, auction](out/kinematic/charts/fault_map_test_field_3_auction.png)
+![Test field with a fault, zones + auction](out/kinematic/charts/fault_map_test_field_4_zones_auction.png)
 
-### Trajectories and the live map
+### Planning window, trajectories and the live map
 
-With `--backend qlabs` a live map window, next to the camera window, draws the field from above while the drones fly: each drone as a numbered dot with its height and trail, what it is doing, and every hexagon filling in with the colour of the drone that photographed it (`--live-map off` turns it off). Its last frame is saved as `charts/<field>_<drones>_<method>_<ok|fault>_live_map.png`.
+In QLabs a planning window opens while the scout hovers. It shows the plan being made: the segmented photo, the hexagon grid each time the placement search finds a better one, the three tours with their energies, and the final battery flights. Its last picture of each step is saved as `charts/<field>_planning_1.png` to `_4.png`. `--plan-view off` turns it off.
+
+With `--backend qlabs` a live map window, next to the camera window, draws the field from above while the drones fly: each drone as a numbered dot with its height and trail, what it is doing, white hexagons still to photograph, grey no-go hexagons (trees, lakes, buildings), and every photographed hexagon in the colour of its drone (`--live-map off` turns it off). Its last frame is saved as `charts/<field>_<drones>_<method>_<ok|fault>_live_map.png`.
 
 Every run draws each drone's path from above and in 3D, in `out/<backend>/charts/`. From above, the path of the drone that breaks stops at the cross, and its unfinished hexagons are flown by the others. In 3D, the scout's climb for the photo stands out above the three flying heights.
 
-![Paths from above, with a fault](out/kinematic/charts/test_field_3_auction_fault_trajectory_top.png)
+![Paths from above, with a fault](out/kinematic/charts/test_field_3_zones+auction_fault_trajectory_top.png)
 
-![Paths in 3D, with a fault](out/kinematic/charts/test_field_3_auction_fault_trajectory_3d.png)
+![Paths in 3D, with a fault](out/kinematic/charts/test_field_3_zones+auction_fault_trajectory_3d.png)
 
 ## Run
 
 ```bash
 python cases/15_fleet_auction/auction.py                     # all three ways, 2 and 3 drones, with and without a fault
 python cases/15_fleet_auction/plot_auction.py                # the charts
-python cases/15_fleet_auction/auction.py --backend qlabs --field test_field --drones 3 --method auction
+python cases/15_fleet_auction/auction.py --backend qlabs --field test_field --drones 3 --method zones+auction
 python cases/15_fleet_auction/auction.py --backend qlabs-shape --field test_field --drones 3 --method auction --time-scale 4
 ```
 
@@ -99,7 +105,7 @@ With `--backend qlabs`, open QLabs and the QDrone 2 Plane workspace first. The s
 
 * Every drone hears every other drone. With a limited radio range, CBBA needs extra rounds to agree, and that isn't simulated here.
 * The fault is a clean return to the pad. A drone that just stops answering would need the others to notice it is silent first.
-* In QLabs the pads ring the middle of the field, not the planned base, because the drones are placed before the photo is taken. Each drone's first and last legs are a few metres longer for it.
+* In QLabs the drones are placed before the photo, on pads around the middle of the field, so the planner puts the base at the hexagon nearest to the pads. Every flight goes pad → base → route → base → pad, so only the short hop between pad and base is a straight line; the rest follows the planned path around the no-go zones.
 * Bids use predicted flight times from the stand-in drone. The QDrone 2's own times should be fitted in QLabs (see the to-do list in the main README).
 
 ## References

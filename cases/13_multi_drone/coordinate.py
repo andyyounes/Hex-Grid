@@ -47,8 +47,9 @@ ALT0, DALT = 1.5, 1.0
 def pads_for(base, k):
     if k == 1:
         return [tuple(base)]
-    return [(base[0] + PAD_RING * math.cos(2 * math.pi * i / k + math.pi / 4),
-             base[1] + PAD_RING * math.sin(2 * math.pi * i / k + math.pi / 4)) for i in range(k)]
+    ring = max(PAD_RING, 1.4 * k / (2 * math.pi))          # pads stay at least 1.4 m apart with many drones
+    return [(base[0] + ring * math.cos(2 * math.pi * i / k + math.pi / 4),
+             base[1] + ring * math.sin(2 * math.pi * i / k + math.pi / 4)) for i in range(k)]
 
 
 def predict(flight, pad, alt, speed, hover):

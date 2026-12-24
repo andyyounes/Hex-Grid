@@ -7,7 +7,7 @@ Everything the drone then flies comes from that photo, not from a prepared file:
                (a camera above the field is the fallback)
   2. metres    three coloured squares at known places (cyan +x, magenta +y, yellow -x -y) turn
                pixels into metres with an affine map  [x y]^T = A [u v 1]^T  fitted to the three pairs
-  3. segment   red = no-go, brown wooden fence = boundary (the walls are closed, the inside is filled, and its
+  3. segment   trees (green canopy) or red blocks = no-go, brown wooden fence = boundary (the walls are closed, the inside is filled, and its
                outline becomes the fence polygon)
   4. plan      the planner of cases 1-4: best grid placement (grid search, Monte Carlo, GA), coverage
                tour around no-go zones, energy 2-opt (length + 2 x turning), battery flights with a
@@ -50,7 +50,7 @@ COLORS_RGB = {"red": (220, 45, 45), "blue": (26, 64, 217), "cyan": (13, 204, 217
 
 # --------------------------------------------------------------------------- 1. photo
 
-def render_overview(field, scale, size_px=1024, view_half=None, seed=0):
+def render_overview(field, scale, size_px=1024, view_half=None, seed=0, nogo_style="trees"):
     """A stand-in for the camera above the field: the QLabs scene drawn from straight above, with
     shadows, sensor noise and blur, and the image rotated by an unknown angle. RGB uint8."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -73,16 +73,43 @@ def render_overview(field, scale, size_px=1024, view_half=None, seed=0):
         d.line([px(gx, -view_half * 2), px(gx, view_half * 2)], fill=(170, 172, 178), width=2)
         d.line([px(-view_half * 2, gx), px(view_half * 2, gx)], fill=(170, 172, 178), width=2)
     inner = r * math.sqrt(3) / 2 * 0.95
-    for x, y, nogo in cells:                                 # shadows first, then the blocks
-        if nogo:
-            u, v = px(x + 0.08, y - 0.08)
-            rr = inner / m_per_px
-            d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=(120, 122, 128))
-    for x, y, nogo in cells:
-        if nogo:
+    ga = half + 2.5                                          # pale grass meadow
+    d.polygon([px(sx * ga, sy * ga) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], fill=(148, 173, 115))
+    xs = [c for e in edges for q in e for c in q[:1]]       # gravel track across the field
+    ys = [c for e in edges for q in e for c in q[1:]]
+    cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+    span = max(max(xs) - min(xs), max(ys) - min(ys))
+    ca, sa = math.cos(0.45), math.sin(0.45)
+    tcx, tcy = cx, cy - 0.15 * span
+    d.polygon([px(tcx + ca * u_ - sa * v_, tcy + sa * u_ + ca * v_) for u_, v_ in
+               ((-0.575 * span, -0.175), (0.575 * span, -0.175), (0.575 * span, 0.175), (-0.575 * span, 0.175))],
+              fill=(158, 158, 153))
+    lake = fs.lake_cells(cells, r) if nogo_style != "blocks" else set()
+    for x, y, nogo in cells:                                 # lakes first, under everything else
+        if (x, y) in lake:
             u, v = px(x, y)
-            rr = inner / m_per_px
-            d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=COLORS_RGB["red"])
+            rr = 1.05 * r / m_per_px
+            d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=(41, 107, 199))
+    trng = np.random.default_rng(7)
+    sizes = [inner * trng.uniform(0.82, 1.0) for _ in cells]
+    for (x, y, nogo), rad in zip(cells, sizes):              # shadows first, then the trees
+        if nogo and (x, y) not in lake:
+            u, v = px(x + 0.15, y - 0.15)
+            rr = rad / m_per_px
+            d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=(120, 122, 128))
+    greens = [(33, 107, 33), (51, 133, 41), (23, 89, 31), (61, 120, 26)]
+    for k, ((x, y, nogo), rad) in enumerate(zip(cells, sizes)):
+        if nogo and (x, y) not in lake:
+            g = greens[k % len(greens)]
+            if nogo_style == "blocks":
+                g = COLORS_RGB["red"]
+            u, v = px(x, y)
+            rr = rad / m_per_px
+            d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=g)
+            if nogo_style != "blocks":                       # lighter top of the canopy
+                q = rr * 0.45
+                d.ellipse([u - q - rr * 0.2, v - q - rr * 0.2, u + q - rr * 0.2, v + q - rr * 0.2],
+                          fill=tuple(min(255, c + 30) for c in g))
     a = half + 1.0                                           # what lies outside the field
     d.ellipse([*(min(c) for c in zip(px(-a - 3.1, a * 0.3 - 0.75), px(-a - 0.9, a * 0.3 + 0.75))),
                *(max(c) for c in zip(px(-a - 3.1, a * 0.3 - 0.75), px(-a - 0.9, a * 0.3 + 0.75)))],
@@ -96,6 +123,14 @@ def render_overview(field, scale, size_px=1024, view_half=None, seed=0):
         u, v = px(tx, ty)
         rr = 0.4 / m_per_px
         d.ellipse([u - rr, v - rr, u + rr, v + rr], fill=COLORS_RGB["tree"])
+    for bx_, by_, bl, bw, byaw in fs.buildings(field, scale):  # red roofs of the buildings
+        c_, s_ = math.cos(byaw), math.sin(byaw)
+        hl, hw = (bl + 0.1) / 2, (bw + 0.1) / 2
+        u, v = px(bx_ + 0.12, by_ - 0.12)
+        d.polygon([px(bx_ + 0.12 + c_ * a_ - s_ * b_, by_ - 0.12 + s_ * a_ + c_ * b_) for a_, b_ in
+                   ((-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw))], fill=(110, 118, 95))
+        d.polygon([px(bx_ + c_ * a_ - s_ * b_, by_ + s_ * a_ + c_ * b_) for a_, b_ in
+                   ((-hl, -hw), (hl, -hw), (hl, hw), (-hl, hw))], fill=(184, 33, 26))
     for (x0, y0), (x1, y1) in edges:                         # wooden fence: top rail and posts
         d.line([px(x0, y0), px(x1, y1)], fill=COLORS_RGB["wood"], width=max(3, int(0.1 / m_per_px)))
     for name, (x, y) in fs.calibration_points(field, scale).items():
@@ -135,6 +170,7 @@ TRACE = []          # the whole trajectory: [t, x, y, z, phase], phases: survey,
 
 _T0 = []
 LIVE_MAP = []       # the live map window, once there is a plan to draw
+PLAN_VIEW = []      # the planning window, while the plan is being made
 
 
 def record(p, phase, dt=0.05, realtime=False):
@@ -180,6 +216,8 @@ def hold_while(drone, target, busy, state, dt=0.05, phase="planning"):
         record(p, phase, dt, drone.realtime)
         if hasattr(drone, "show_live"):
             drone.show_live()
+        if PLAN_VIEW:
+            PLAN_VIEW[0].show()
         if drone.realtime:
             time.sleep(max(0.0, dt - (time.time() - tick)))
     return p, yaw, v, False
@@ -234,7 +272,7 @@ def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0, s
                 drone.overlay = "survey: photo taken, planning"
                 return rgb, alt, state
             m = color_masks(rgb)
-            print(f"  not all of the field yet (red {int(m['red'].sum())}, fence {int(m['blue'].sum())} pixels,"
+            print(f"  not all of the field yet (no-go {int(m['red'].sum())}, fence {int(m['blue'].sum())} pixels,"
                   f" squares seen {sum(largest_blob_centroid(m[n]) is not None for n in calib)} of 3)", flush=True)
         else:
             print("  the downward camera sent no image", flush=True)
@@ -260,6 +298,9 @@ def color_masks(img):
     # no-go blocks in direct light come out pale pink in QLabs (saturation about 0.4), so red accepts
     # paler colours than the others; the grey-blue floor has a different hue, so it stays out
     red = (s > 0.28) & (v > 0.5) & ((h < 12) | (h > 335))
+    tree = (s > 0.45) & (v > 0.12) & (h > 75) & (h < 160)        # trees: saturated green (pale grass stays free)
+    water = (s > 0.55) & (v > 0.35) & (h > 200) & (h < 230)      # lakes: same hue as the floor, far more saturated
+    red = red | tree | water
     # the wooden fence: brown, darker than the yellow calibration square and the hay outside the field
     wood = (s > 0.4) & (v > 0.18) & (v < 0.8) & (h > 16) & (h < 45)
     return {"red": red, "blue": wood,
@@ -361,7 +402,8 @@ def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
     field_size = int(math.ceil(extent / scale))
     hp.field_size = field_size
     n = field_size * hp.pixels_per_unit
-    red = cv2.dilate(masks["red"].astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    red = cv2.morphologyEx(masks["red"].astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))  # specks out
+    red = cv2.dilate(red, np.ones((3, 3), np.uint8)).astype(bool)
     cols, rows = np.meshgrid(np.arange(n), np.arange(n))
     fxu = (cols + 0.5) / hp.pixels_per_unit
     fyu = field_size - (rows + 0.5) / hp.pixels_per_unit
@@ -447,8 +489,37 @@ def spiral_order(nodes, adj, x, y, start_idx):
     return order[s_:] + order[:s_]
 
 
-def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2):
-    best, searches, _ = hp.optimize_grid_placement(mask, fence_x, fence_y, budget)
+def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2, base_near=None, view=None):
+    """base_near: (x, y) in field units where the drones' pads already are; the base is then the hexagon
+    nearest to it. view: a PlanView that is told about every step."""
+    if view is not None:                                     # report the grid search as it improves
+        orig_b, orig_l, orig_s = hp.build_waypoint_graph, hp.largest_component, hp.placement_search
+        st = {"graph": None, "best": -1, "tries": 0, "method": ""}
+
+        def b_(*args, **kw):
+            st["graph"] = orig_b(*args, **kw)
+            return st["graph"]
+
+        def l_(adj):
+            comp = orig_l(adj)
+            g = st["graph"]
+            if g is not None and adj is g["adj"]:
+                st["tries"] += 1
+                if len(comp) > st["best"]:
+                    st["best"] = len(comp)
+                    view.grid_found(g, comp, st["method"], st["tries"])
+            return comp
+
+        def s_(mask_, fx_, fy_, method, *args, **kw):
+            st["method"], st["best"] = method, -1
+            return orig_s(mask_, fx_, fy_, method, *args, **kw)
+
+        hp.build_waypoint_graph, hp.largest_component, hp.placement_search = b_, l_, s_
+    try:
+        best, searches, _ = hp.optimize_grid_placement(mask, fence_x, fence_y, budget)
+    finally:
+        if view is not None:
+            hp.build_waypoint_graph, hp.largest_component, hp.placement_search = orig_b, orig_l, orig_s
     graph, comp, adj = best["graph"], best["comp"], best["adj"]
     x, y = graph["x"], graph["y"]
     nodes = list(comp)
@@ -456,7 +527,12 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
     far = np.isinf(dist)
     px_, py_ = x[nodes], y[nodes]
     dist[far] = np.hypot(px_[:, None] - px_[None, :], py_[:, None] - py_[None, :])[far]
-    base_idx = int(np.argmin(dist.max(axis=1)))
+    if view is not None:
+        view.grid_found(graph, comp, "best of the three searches", st["tries"])
+    if base_near is not None:                                # next to the pads that are already there
+        base_idx = int(np.argmin(np.hypot(px_ - base_near[0], py_ - base_near[1])))
+    else:
+        base_idx = int(np.argmin(dist.max(axis=1)))
     nn = hp.improve_tour(hp.solve_tsp_nearest_neighbor(dist, base_idx), dist)
     rot = graph["placement"]["rotation"]
     bou = hp.improve_tour(hp.boustrophedon_order(nodes, x, y, rot, base_idx), dist)
@@ -468,6 +544,12 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
     e_order = candidates[pick]
     print("tours: " + ", ".join(f"{n} {e:.0f}" for n, e in zip(names, energies)) + f"; using {names[pick]}",
           flush=True)
+    if view is not None:
+        tours = []
+        for n_, e_, o_ in zip(names, energies, candidates):
+            r_ = hp.expand_tour(o_, nodes, prev)
+            tours.append((n_, e_, x[r_], y[r_]))
+        view.tours_done(tours, pick)
     split = hp.energy_battery_split(e_order, dist, px_, py_, base_idx, beta, battery, reserve)
     sectors = sector_flights(dist, px_, py_, base_idx, beta, battery, reserve, max(1, len(split)))
     score = lambda fl: (len(fl), sum(f["energy"] for f in fl)) if fl else (np.inf, np.inf)
@@ -478,11 +560,30 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
     for f in flights:
         f["route"] = hp.expand_tour(f["order"], nodes, prev)
         f["stops"] = [nodes[i] for i in f["order"]]
+    if view is not None:
+        view.flights_done([(x[f["route"]], y[f["route"]]) for f in flights], (x[nodes[base_idx]], y[nodes[base_idx]]),
+                          method)
     return {"graph": graph, "comp": comp, "flights": flights, "base": nodes[base_idx], "searches": searches,
             "tour_length": hp.calculate_total_distance(e_order, dist), "count": len(comp),
             "tour_method": names[pick], "tours_compared": {n: round(e, 1) for n, e in zip(names, energies)},
             "flight_method": method, "compare": {"tour split": [len(split), round(score(split)[1], 1)],
                                                  "sectors": [len(sectors), round(score(sectors)[1], 1)]}}
+
+
+def hex_layers(p, origin, scale):
+    """Hexagon centres in metres that the plan leaves out: no-go ones, and free ones it can't reach."""
+    g = p["graph"]
+    ax, ay, nogo = np.asarray(g["all_x"]), np.asarray(g["all_y"]), np.asarray(g["all_nogo"], bool)
+    fx, fy = np.asarray(g.get("fence_x", [])), np.asarray(g.get("fence_y", []))
+    to_m = lambda xs, ys: [[round(float(origin[0] + u * scale), 3), round(float(origin[1] + v * scale), 3)]
+                           for u, v in zip(xs, ys)]
+    inside = np.ones(len(ax), bool)
+    if "inside" in g:
+        inside = np.asarray(g["inside"], bool)
+    comp = set(int(n) for n in p["comp"])
+    gx, gy = np.asarray(g["x"]), np.asarray(g["y"])
+    skipped = [n for n in range(len(gx)) if n not in comp]
+    return {"nogo_m": to_m(ax[nogo & inside], ay[nogo & inside]), "skipped_m": to_m(gx[skipped], gy[skipped])}
 
 
 def flights_for_drone(p, origin, scale):
@@ -522,6 +623,14 @@ def check(field, scale, inp):
             if 0 <= vi < red.shape[0] and 0 <= ui < red.shape[1] and red[max(0, vi - w):vi + w + 1,
                                                                          max(0, ui - w):ui + w + 1].any():
                 found += 1
+    b_found = 0
+    blds = fs.buildings(field, scale)
+    for bx_, by_, *_ in blds:
+        u, v = apply(Ai, bx_, by_)
+        ui, vi = int(round(u)), int(round(v))
+        if 0 <= vi < red.shape[0] and 0 <= ui < red.shape[1] and red[max(0, vi - w):vi + w + 1,
+                                                                     max(0, ui - w):ui + w + 1].any():
+            b_found += 1
     true_x = np.array([e[0][0] for e in edges] + [edges[0][0][0]])
     true_y = np.array([e[0][1] for e in edges] + [edges[0][0][1]])
     gx, gy = np.meshgrid(np.linspace(-15, 15, 300), np.linspace(-15, 15, 300))
@@ -529,7 +638,8 @@ def check(field, scale, inp):
                                inp["fence_y"] * scale + inp["origin"][1])
     tru = hp.points_in_polygon(gx.ravel(), gy.ravel(), true_x, true_y)
     iou = float((est & tru).sum() / max(1, (est | tru).sum()))
-    return {"nogo_blocks_found": found, "nogo_blocks": total, "fence_iou": round(iou, 3),
+    return {"nogo_blocks_found": found, "nogo_blocks": total, "buildings_found": b_found,
+            "buildings": len(blds), "fence_iou": round(iou, 3),
             "metres_per_pixel": round(m_per_px, 4)}
 
 
@@ -658,11 +768,15 @@ def main():
     ap.add_argument("--live", nargs="*", default=[], choices=["downward", "front", "left", "back", "right", "depth"])
     ap.add_argument("--photos", choices=["downward", "front", "none"], default="downward")
     ap.add_argument("--time-scale", type=float, default=1.0, help="qlabs-shape: faster than real time")
+    ap.add_argument("--plan-view", choices=["on", "off"], default=None,
+                    help="window that shows the plan being made, step by step (on by default in QLabs)")
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drone flies (on by default in QLabs)")
+    ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
     ap.add_argument("--survey", choices=["drone", "camera"], default="drone",
                     help="qlabs: who takes the overview photo, the QDrone 2 climbing above the field or a camera up there")
     a = ap.parse_args()
+    fs.BUILDINGS = a.buildings
     out_dir = os.path.join(HERE, "out", a.backend)
     os.makedirs(out_dir, exist_ok=True)
 
@@ -703,19 +817,36 @@ def main():
     t0 = time.perf_counter()
     box = {}
 
-    def do_plan():
-        box["inp"] = build_planner_inputs(img, calib, a.scale)
-        box["p"] = plan(box["inp"]["mask"], box["inp"]["fence_x"], box["inp"]["fence_y"], a.budget, a.battery)
+    import plan_view
+    view = plan_view.PlanView(show=(a.plan_view or ("on" if a.backend != "simulate" else "off")) == "on",
+                              save_dir=os.path.join(out_dir, "charts"), prefix=f"{a.field}_")
+    PLAN_VIEW.append(view)
 
+    def do_plan():
+        try:
+            box["inp"] = build_planner_inputs(img, calib, a.scale)
+            i_ = box["inp"]
+            view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
+            box["p"] = plan(i_["mask"], i_["fence_x"], i_["fence_y"], a.budget, a.battery, view=view)
+        except Exception as e:
+            box["error"] = e
+
+    import threading
+    worker = threading.Thread(target=do_plan)
+    worker.start()
     if drone is not None and survey == "drone":           # plan while the drone hovers where it took the photo
-        import threading
-        worker = threading.Thread(target=do_plan)
-        worker.start()
         print("planning while the drone hovers...")
         state = hold_while(drone, state[0].copy(), worker.is_alive, state)
-        worker.join()
     else:
-        do_plan()
+        while worker.is_alive():
+            view.show()
+            time.sleep(0.1)
+    worker.join()
+    view.show()
+    view.close()
+    PLAN_VIEW.clear()
+    if "error" in box:
+        raise box["error"]
     inp, p = box["inp"], box["p"]
     t_plan = time.perf_counter() - t0
     result = {"field": a.field, "backend": a.backend, "survey": survey,
@@ -728,6 +859,7 @@ def main():
     print(json.dumps(result, indent=1))
     figures(img, inp, p, a.scale, out_dir, a.field, result)
     missions = flights_for_drone(p, inp["origin"], a.scale)
+    result.update(hex_layers(p, inp["origin"], a.scale))
     with open(os.path.join(out_dir, f"plan_{a.field}.json"), "w") as f:
         json.dump(result | {"missions": missions}, f)
 
@@ -739,7 +871,7 @@ def main():
         import live_map as lm
         hexes = {n: q[:2] for fl in todo for n, q in zip(fl["nodes"], fl["points"]) if q[2]}
         LIVE_MAP.append(lm.LiveMap(a.field, a.scale, hexes, p["graph"]["placement"]["rotation"],
-                                   title="Live map"))
+                                   title="Live map", nogo=result["nogo_m"], skipped=result["skipped_m"]))
     if a.backend == "qlabs":
         state = goto(drone, [base[0], base[1], a.altitude], state=state,       # from the photo spot to the base
                      phase="to base")

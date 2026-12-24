@@ -39,8 +39,8 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/11_mission_export`](cases/11_mission_export) | every flight as a QGroundControl plan and an ArduPilot waypoint file, ready for SITL and Gazebo |
 | [`cases/12_qdrone_sim`](cases/12_qdrone_sim) | every flight flown by a Quanser QDrone 2 in QLabs (or a stand-in drone) with a PID position controller, stopping at each hexagon centre; flight times fitted to the energy model |
 | [`cases/13_multi_drone`](cases/13_multi_drone) | 2 to 4 QDrones flying the flights at once, kept apart by planned departure times and height layers |
-| [`cases/14_onsite_planning`](cases/14_onsite_planning) | planning on site in a farm scene (wooden fence, barn, pond, trees): the drone climbs, takes one overview photo, segments it into no-go zones and fence, plans while it hovers (lawnmower, spiral and nearest-neighbour tours compared), then flies |
-| [`cases/15_fleet_auction`](cases/15_fleet_auction) | several drones: the scout photographs and plans, the drones share the flights by auction, keep apart by height and clear climb columns, and re-auction the work of a drone that breaks |
+| [`cases/14_onsite_planning`](cases/14_onsite_planning) | planning on site in a farm scene (grass, wooden fence, trees and lakes as no-go, buildings, roads, mountains): the drone climbs, takes one overview photo, segments it, plans while it hovers with a planning window (lawnmower, spiral and nearest-neighbour tours compared), then flies with a live map |
+| [`cases/15_fleet_auction`](cases/15_fleet_auction) | several drones: the scout photographs and plans, each drone gets its own zone, they keep apart by height and clear climb columns, and the others take over a broken drone's work by auction |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -310,8 +310,8 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
   - [ ] Use the case 2 segmentation model on the overview photo instead of colour thresholds
 - [x] **Several drones at once** ([case 13](cases/13_multi_drone)): height layers keep every pair at least 1 m apart, and three drones cover the real field in 11.3 min instead of 33.2
   - [ ] Fly the fleet in QLabs
-  - [x] Hand a drone's remaining hexagons to the others when it has to land early ([case 15](cases/15_fleet_auction)): with an auction, every hexagon is still photographed when drone 2 breaks part-way (zones keep 193 of 232, LPT 171 of 232)
-- [x] **Drones share the on-site plan by auction** ([case 15](cases/15_fleet_auction)): in QLabs the scout takes the photo and plans live, drones bid for flights, keep apart by height and clear climb columns, and re-auction a broken drone's work; one window shows every drone's camera, and every run draws the paths
+  - [x] Hand a drone's remaining hexagons to the others when it has to land early ([case 15](cases/15_fleet_auction)): with an auction, every hexagon is still photographed when drone 2 breaks part-way (zones keep 201 of 227, LPT 169 of 227)
+- [x] **Drones share the on-site plan** ([case 15](cases/15_fleet_auction)): in QLabs the scout takes the photo and plans live, each drone gets its own zone (zones + auction), keep apart by height and clear climb columns, and re-auction a broken drone's work; one window shows every drone's camera, and every run draws the paths
   - [ ] Limited radio range: run full CBBA with drones that only hear their neighbours
   - [ ] Fly the auction fleet in QLabs
   - [ ] Recharging: model charging time on the pads (for now a battery swap counts as 30 s)

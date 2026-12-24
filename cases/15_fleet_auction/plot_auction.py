@@ -16,8 +16,15 @@ sys.path.insert(0, ROOT)
 import hex_path_planning as hp  # noqa: E402
 import plot_results as pr  # noqa: E402
 
-COLORS = ["#e63946", "#1d3557", "#2a9d8f", "#f4a261"]
-METHOD = {"zones": "zones (50/50 split)", "lpt": "central (LPT)", "auction": "auction"}
+class _Cycle(list):
+    def __getitem__(self, i):
+        return list.__getitem__(self, i % len(self)) if isinstance(i, int) else list.__getitem__(self, i)
+
+
+COLORS = _Cycle(["#e63946", "#1d3557", "#2a9d8f", "#f4a261", "#9b5de5", "#8d6e63", "#00b4d8", "#555555"])
+METHOD = {"zones": "zones (50/50 split)", "lpt": "central (LPT)", "auction": "auction",
+          "zones+auction": "zones + auction"}
+MCOL = {"zones": "#e63946", "lpt": "#1d3557", "auction": "#2a9d8f", "zones+auction": "#f4a261"}
 CASES = {"test_field": "01_test_field", "real_field": "02_real_field"}
 OUT = os.path.join(HERE, "out", "kinematic")
 
@@ -156,42 +163,44 @@ def main():
                                           f"plan_{f}.json")))["placement"]["rotation"] for f in fields}
     k = 3
     for field in fields:
-        fig, axes = plt.subplots(1, 3, figsize=(24, 8))
-        for ax, m in zip(axes, ["zones", "lpt", "auction"]):
+        fig, axes = plt.subplots(1, 4, figsize=(32, 8))
+        for ax, m in zip(axes, list(METHOD)):
             r = load(field, k, m, "fault")
             field_map(ax, field, r, rot[field])
             ev = next(e for e in r["events"] if "xy" in e)
             ax.set_title(f"{METHOD[m]}: drone {ev['drone'] + 1} has a fault at {ev['t'] / 60:.1f} min\n"
                          f"{r['visited']} of {r['hexagons']} hexagons photographed, done in {r['time_s'] / 60:.1f} min")
         fig.tight_layout()
-        pr.save_panels(fig, os.path.join(OUT, f"fault_map_{field}.png"), names=list(METHOD))
+        pr.save_panels(fig, os.path.join(OUT, f"fault_map_{field}.png"), names=[m.replace("+", "_") for m in METHOD])
         plt.close(fig)
 
-        fig, axes = plt.subplots(3, 1, figsize=(13, 10))
-        for ax, m in zip(axes, ["zones", "lpt", "auction"]):
+        fig, axes = plt.subplots(4, 1, figsize=(13, 13))
+        for ax, m in zip(axes, list(METHOD)):
             r = load(field, k, m, "fault")
             gantt(ax, r)
             ax.set_title(f"{METHOD[m]}: {r['visited']} of {r['hexagons']} hexagons, {r['time_s'] / 60:.1f} min"
-                         + (", drone 2's unfinished work re-auctioned" if m == "auction" else
+                         + (", drone 2's unfinished work re-auctioned" if "auction" in m else
                             ", drone 2's unfinished work is missed"))
         fig.tight_layout()
-        pr.save_panels(fig, os.path.join(OUT, f"fault_schedule_{field}.png"), names=list(METHOD))
+        pr.save_panels(fig, os.path.join(OUT, f"fault_schedule_{field}.png"), names=[m.replace("+", "_") for m in METHOD])
         plt.close(fig)
 
-        fig, ax = plt.subplots(figsize=(9, 9))
-        r = load(field, k, "auction", "ok")
-        field_map(ax, field, r, rot[field])
-        ax.set_title(f"Auction, no fault: each drone's share of the field\n"
-                     f"{r['visited']} hexagons in {r['time_s'] / 60:.1f} min, {r['messages']} radio messages")
+        fig, axes = plt.subplots(1, 2, figsize=(18, 9))
+        for ax, m in zip(axes, ["auction", "zones+auction"]):
+            r = load(field, k, m, "ok")
+            field_map(ax, field, r, rot[field])
+            ax.set_title(f"{METHOD[m].capitalize()}, no fault: each drone's share of the field\n"
+                         f"{r['visited']} hexagons in {r['time_s'] / 60:.1f} min")
         fig.tight_layout()
-        pr.save_panels(fig, os.path.join(OUT, f"shares_{field}.png"), names=["auction"])
+        pr.save_panels(fig, os.path.join(OUT, f"shares_{field}.png"), names=["auction", "zones_auction"])
         plt.close(fig)
 
     for field in fields:
-        for tag in ("ok", "fault"):
-            r = load(field, k, "auction", tag)
-            r["rotation"] = rot[field]
-            trajectory(r, OUT, f"{field}_{k}_auction_{tag}")
+        for m in ("auction", "zones+auction"):
+            for tag in ("ok", "fault"):
+                r = load(field, k, m, tag)
+                r["rotation"] = rot[field]
+                trajectory(r, OUT, f"{field}_{k}_{m}_{tag}")
 
     summary = json.load(open(os.path.join(OUT, "summary.json")))
     fig, axes = plt.subplots(1, 2, figsize=(18, 7.5))
@@ -205,19 +214,19 @@ def main():
                     r = next(x for x in summary if x["field"] == f and x["drones"] == kk and x["method"] == m
                              and x["fault"] == fault)
                     vals.append(r["time_s"] / 60 if what == "time" else 100 * r["coverage"])
-                xs = np.arange(len(groups)) + (j - 1) * 0.27 + (t_i - 0.5) * 0.12
-                ax.bar(xs, vals, 0.12, color=COLORS[[0, 1, 2][j]], alpha=1.0 if fault is None else 0.5,
+                xs = np.arange(len(groups)) + (j - 1.5) * 0.22 + (t_i - 0.5) * 0.1
+                ax.bar(xs, vals, 0.1, color=MCOL[m], alpha=1.0 if fault is None else 0.5,
                        hatch=None if fault is None else "//", edgecolor="white",
                        label=f"{METHOD[m]}, {'no fault' if fault is None else 'drone 2 fault'}")
         ax.set_xticks(range(len(groups)), [f"{f.replace('_', ' ')}, {kk} drones" for f, kk in groups])
         if what == "time":
             ax.set_ylabel("mission time (min), photo and planning included")
-            ax.set_title("Mission time: the auction finishes the work of a broken drone,\nso it takes longer than the plans that drop it")
+            ax.set_title("Mission time: the auctions finish the work of a broken drone,\nso they take longer than the plans that drop it")
         else:
             ax.set_ylabel("hexagons photographed (%)")
             ax.set_ylim(0, 105)
-            ax.set_title("Coverage: only the auction still photographs every hexagon\nwhen drone 2 breaks part-way")
-        ax.legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3, frameon=False)
+            ax.set_title("Coverage: only the two plans with an auction still photograph every hexagon\nwhen drone 2 breaks part-way")
+        ax.legend(fontsize=9, loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=4, frameon=False)
     fig.tight_layout()
     pr.save_panels(fig, os.path.join(OUT, "compare.png"), names=["time", "coverage"])
     plt.close(fig)

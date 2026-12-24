@@ -1,8 +1,15 @@
 """
 Builds the field inside a QLabs scene with Quanser's basic shapes, made to look like a small farm:
   - the fence as a wooden fence: posts every half metre, a wide top rail and a thin middle rail
-  - no-go hexagons as raised red blocks (round, inscribed in the hexagon), lower than the fence
-  - outside the field, beyond the calibration squares: a barn, hay bales, a pond, a dirt track and trees
+  - no-go hexagons as trees (round trees and pines of different sizes, below the drones' flying height),
+    and the big connected no-go patches (5 hexagons or more) as lakes,
+    or with nogo="blocks" as raised red blocks (round, inscribed in the hexagon), lower than the fence
+  - a pale grass meadow under the field (free ground, not no-go)
+  - buildings (houses and sheds with red roofs) on free ground inside the field, which the planner has to
+    find in the photo and avoid (how many: BUILDINGS, set by --buildings)
+  - a gravel track across the field (grey, the drone may fly over it and photograph it)
+  - outside the field, beyond the calibration squares: an asphalt road, a barn, hay bales, a pond, a dirt
+    track, trees and mountains in the distance
   - free hexagon centres as flat green discs (optional, they are many)
   - the base and one landing pad per drone as flat dark discs
 
@@ -33,6 +40,74 @@ def field_geometry(field, scale):
 
 
 WOOD = [0.42, 0.26, 0.11]
+WATER = [0.16, 0.42, 0.78]
+GRASS = [0.58, 0.68, 0.45]          # pale sage: far less saturated than the trees, so it stays free
+
+
+BUILDINGS = 3       # buildings placed on free ground inside the field (set by the case scripts' --buildings)
+ROOF = [0.72, 0.13, 0.1]
+
+
+def buildings(field, scale, n=None, seed=11, keep_clear=((0.0, 0.0),), clear_m=2.5):
+    """n buildings on free ground inside the field, away from the fence and from the take-off area.
+    Returns (x, y, length, width, yaw) in metres; the same n and seed always give the same buildings."""
+    import numpy as np
+    n = BUILDINGS if n is None else n
+    if n <= 0:
+        return []
+    edges, cells, r = field_geometry(field, scale)
+    fence = [e[0] for e in edges]
+
+    def inside(px, py):
+        c = False
+        for (x0, y0), (x1, y1) in zip(fence, fence[1:] + fence[:1]):
+            if (y0 > py) != (y1 > py) and px < x0 + (py - y0) * (x1 - x0) / (y1 - y0):
+                c = not c
+        return c
+
+    def to_fence(px, py):
+        best = 1e9
+        for (x0, y0), (x1, y1) in edges:
+            dx, dy = x1 - x0, y1 - y0
+            t = max(0.0, min(1.0, ((px - x0) * dx + (py - y0) * dy) / max(1e-9, dx * dx + dy * dy)))
+            best = min(best, math.hypot(px - x0 - t * dx, py - y0 - t * dy))
+        return best
+
+    nogo = [(x, y) for x, y, g in cells if g]
+    free = [(x, y) for x, y, g in cells if not g and inside(x, y) and to_fence(x, y) > 1.2
+            and all(math.dist((x, y), k) > clear_m for k in keep_clear)
+            and all(math.dist((x, y), q) > 1.5 * r for q in nogo)]
+    rng = np.random.default_rng(seed)
+    out = []
+    for i in rng.permutation(len(free)):
+        x, y = free[i]
+        if all(math.dist((x, y), (b[0], b[1])) > 2.5 for b in out):
+            big = len(out) % 2 == 0
+            out.append((x, y, 0.9 if big else 0.6, 0.6 if big else 0.45, float(rng.uniform(0, math.pi))))
+        if len(out) == n:
+            break
+    return out
+
+
+def lake_cells(cells, r, min_size=5):
+    """No-go hexagons in connected patches of at least min_size become a lake; the rest become trees."""
+    nogo = [(x, y) for x, y, n in cells if n]
+    seen, lake = set(), set()
+    for i in range(len(nogo)):
+        if i in seen:
+            continue
+        group, stack = [], [i]
+        seen.add(i)
+        while stack:
+            j = stack.pop()
+            group.append(j)
+            for k in range(len(nogo)):
+                if k not in seen and math.dist(nogo[j], nogo[k]) < 1.1 * math.sqrt(3) * r:
+                    seen.add(k)
+                    stack.append(k)
+        if len(group) >= min_size:
+            lake.update(nogo[j] for j in group)
+    return lake
 GREENS = [[0.13, 0.42, 0.13], [0.2, 0.52, 0.16], [0.09, 0.35, 0.12], [0.24, 0.47, 0.1]]
 
 
@@ -51,7 +126,7 @@ def tree_shapes(x, y, size, rng, top=1.1):
 
 
 def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.6, block_height=0.3, first_id=0,
-                decor=True):
+                decor=True, nogo="trees"):
     """Spawns the field into an open QLabs connection. Returns how many shapes were placed."""
     import numpy as np
     from qvl.basic_shape import QLabsBasicShape
@@ -70,6 +145,9 @@ def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.
         s.set_material_properties(color=color, roughness=0.85, metallic=False, waitForConfirmation=False)
         s.set_enable_collisions(collide, waitForConfirmation=False)
 
+    if decor:                                                          # meadow: pale grass, free to fly over
+        a = max(max(abs(c) for e in edges for p in e for c in p), 2.0) + 1.0
+        shape("cube", [0.0, 0.0, 0.002], [0, 0, 0], [2 * a + 3, 2 * a + 3, 0.004], GRASS, False)
     for (x0, y0), (x1, y1) in edges:                                   # wooden fence
         length = math.dist((x0, y0), (x1, y1))
         yaw = math.atan2(y1 - y0, x1 - x0)
@@ -84,12 +162,28 @@ def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.
                   [0.07, 0.07, wall_height], WOOD, True)
     rng = np.random.default_rng(7)
     inner = r * math.sqrt(3) / 2 * 0.95                                  # disc inside each hexagon
-    for x, y, nogo in cells:
-        if nogo:
+    lake = lake_cells(cells, r) if nogo == "trees" else set()
+    for x, y, is_nogo in cells:
+        if (x, y) in lake:                                               # water, a little wider than the hexagon
+            shape("cylinder", [x, y, 0.012], [0, 0, 0], [2.1 * r, 2.1 * r, 0.02], WATER, False)
+        elif is_nogo and nogo == "trees":
+            for kind, loc, size, col in tree_shapes(x, y, 2 * inner * rng.uniform(0.82, 1.0), rng):
+                shape(kind, loc, [0, 0, 0], size, col, True)
+        elif is_nogo:
             shape("cylinder", [x, y, block_height / 2], [0, 0, 0], [2 * inner, 2 * inner, block_height],
                   [0.85, 0.15, 0.15], True)
-        elif free_markers:
+        elif free_markers and not is_nogo:
             shape("cylinder", [x, y, 0.005], [0, 0, 0], [0.5 * inner, 0.5 * inner, 0.01], [0.2, 0.7, 0.45], False)
+    if decor:                                                            # gravel track across the field
+        xs = [c for e in edges for p in e for c in p[:1]]
+        ys = [c for e in edges for p in e for c in p[1:]]
+        cx, cy = (max(xs) + min(xs)) / 2, (max(ys) + min(ys)) / 2
+        span = max(max(xs) - min(xs), max(ys) - min(ys))
+        shape("cube", [cx, cy - 0.15 * span, 0.004], [0, 0, 0.45], [1.15 * span, 0.35, 0.008], [0.62, 0.62, 0.6],
+              False)
+    for bx_, by_, bl, bw, byaw in buildings(field, scale):              # houses and sheds, red roofs
+        shape("cube", [bx_, by_, 0.25], [0, 0, byaw], [bl, bw, 0.5], [0.85, 0.82, 0.75], True)
+        shape("cube", [bx_, by_, 0.54], [0, 0, byaw], [bl + 0.1, bw + 0.1, 0.08], ROOF, True)
     for x, y in pads:                                                    # base and landing pads
         shape("cylinder", [x, y, 0.005], [0, 0, 0], [0.6, 0.6, 0.01], [0.1, 0.1, 0.12], False)
     if decor:                                                            # outside the calibration squares
@@ -108,6 +202,15 @@ def build_scene(qlabs, field, scale, pads=(), free_markers=False, wall_height=0.
             shape("cone", [px_ + 1.15 * math.cos(ang), py_ + 0.8 * math.sin(ang), 0.15], [0, 0, 0],
                   [0.12, 0.12, 0.3], [0.35, 0.5, 0.2], False)
         shape("cube", [0.0, -a - 1.6, 0.006], [0, 0, 0], [0.9, 2.2, 0.012], [0.55, 0.42, 0.28], False)  # track
+        ry = -a - 3.2                                                                              # asphalt road
+        shape("cube", [0.0, ry, 0.006], [0, 0, 0], [4 * a + 12, 1.4, 0.012], [0.18, 0.18, 0.2], False)
+        for k in range(-int(2 * a + 5), int(2 * a + 6), 2):
+            shape("cube", [float(k), ry, 0.013], [0, 0, 0], [0.9, 0.08, 0.004], [0.95, 0.95, 0.9], False)
+        for k, (ang, dist, h) in enumerate([(1.9, 11, 5.0), (2.4, 13, 6.5), (2.9, 12, 4.5), (0.9, 14, 6.0),
+                                             (0.4, 12, 4.0), (3.6, 13, 5.5)]):                         # mountains
+            mx, my = (a + dist) * math.cos(ang), (a + dist) * math.sin(ang)
+            shape("cone", [mx, my, h / 2], [0, 0, 0], [h * 1.6, h * 1.6, h], [0.4, 0.37, 0.33], True)
+            shape("cone", [mx, my, h * 0.85], [0, 0, 0], [h * 0.48, h * 0.48, h * 0.3], [0.95, 0.95, 0.97], False)
         for k in range(14):                                                                        # trees
             ang = 2 * math.pi * k / 14 + 0.4
             rad = a + 1.6 + 0.9 * rng.random()

@@ -322,15 +322,18 @@ class Pilot:
     def __init__(self, points, alt, v_max, hover_s, pad=None, controller="pid", stop_all=False, accept=0.08,
                  v_stop=0.1, timeout=120.0, dt=0.05):
         pad = tuple(pad) if pad is not None else tuple(points[0][:2])
-        route = [(pad[0], pad[1], False)] + list(points[1:-1]) + [(pad[0], pad[1], False)]
+        base = tuple(points[0][:2])
+        hop = [(base[0], base[1], False, None)] if math.dist(pad, base) > 0.3 else []   # pad -> base first
+        route = ([(pad[0], pad[1], False, None)] + hop
+                 + [(x, y, h, k) for k, (x, y, h) in enumerate(points[1:-1], start=1)]
+                 + hop + [(pad[0], pad[1], False, None)])
         self.targets = [((pad[0], pad[1], alt), True, 0.0)]                      # climb
         for k in range(1, len(route)):
-            x, y, hover = route[k]
+            x, y, hover, _ = route[k]
             stop = stop_all or hover or k == len(route) - 1 or turn_at(route, k) > math.radians(20)
             self.targets.append(((x, y, alt), stop, hover_s if hover else 0.0))
         self.targets.append(((pad[0], pad[1], 0.05), True, 0.0))               # land
-        n = len(points)
-        self.point_index = [None] + [k if 1 <= k <= n - 2 else None for k in range(1, len(route))] + [None]
+        self.point_index = [None] + [route[k][3] for k in range(1, len(route))] + [None]
         self.v_max, self.accept, self.v_stop, self.timeout, self.dt = v_max, accept, v_stop, timeout, dt
         self.ctrl = make_controller(controller)
         self.i, self.hold_until, self.leg_start, self.done, self.failed = 0, None, None, False, False

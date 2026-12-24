@@ -9,7 +9,8 @@ Each flight planned in [case 4](../04_energy_turns) (lowest-energy tour, cut int
 | File | What it does |
 |---|---|
 | `qdrone_missions.py` | loads the flights, flies them in QLabs or with a stand-in drone, writes `logs/` |
-| `field_scene.py` | builds the field in the QLabs scene: wooden fence, red no-go blocks, pads, and a barn, hay bales, a pond, a track and trees outside |
+| `field_scene.py` | builds the field in the QLabs scene: grass, wooden fence, no-go zones as trees and lakes (or red blocks), buildings, a gravel track, pads, and outside a road, barn, hay bales, pond, trees and mountains |
+| `live_map.py` | live map window: drones, trails, heights, no-go and photographed hexagons while they fly |
 | `controller_test.py` | P against PID: step response, wind, a whole flight |
 | `photo_map.py` | puts the QDrone 2 photos together: a contact sheet and a map with each photo on its hexagon |
 | `check_qvl.py` | lists the drone and shape classes in your installed qvl |
@@ -37,7 +38,7 @@ python -c "import quanser.communications; print('ok')"
 ```
 
    `qvl` itself comes with Quanser's QLabs resources (Documents\Quanser\libraries\python) and needs OpenCV (`python -m pip install opencv-python`). `python cases/12_qdrone_sim/check_qvl.py` lists the classes your qvl version has.
-2. Open QLabs and the QDrone 2 **Plane** workspace. The plane has no edges, so the script builds the field on it, centred on the origin: the fence as a wooden fence 0.6 m tall (posts every half metre, three rails), each no-go hexagon as a raised red block 0.3 m tall, and the base as a dark pad. Around the outside it adds a barn, hay bales, a pond, a dirt track and trees. The field image itself can't be laid on the ground through the Python API, so these shapes stand in for it.
+2. Open QLabs and the QDrone 2 **Plane** workspace. The plane has no edges, so the script builds the field on it, centred on the origin: a pale grass meadow, the fence as a wooden fence 0.6 m tall (posts every half metre, three rails), the no-go hexagons as trees (round trees and pines below the flying height) with the big connected no-go patches as lakes, a few buildings on free ground, a gravel track across the field, and the base as a dark pad. Around the outside it adds an asphalt road, a barn, hay bales, a pond, trees and mountains in the distance. `nogo="blocks"` in `build_scene` brings back the plain red blocks. The field image itself can't be laid on the ground through the Python API, so these shapes stand in for it.
 3. Run one flight first:
 
 ```bash
