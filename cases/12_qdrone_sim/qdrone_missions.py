@@ -184,7 +184,7 @@ class QLabsDrone:
     realtime = True
 
     def __init__(self, field=None, scale=0.25, free_markers=False, camera="overhead", base=(0.0, 0.0),
-                 photo_camera="downward", photo_size=(640, 480), live=(), live_every=4):
+                 photo_camera="downward", photo_size=None, live=(), live_every=4):
         from qvl.qlabs import QuanserInteractiveLabs
         from qvl.qdrone2 import QLabsQDrone2
         self.qlabs = QuanserInteractiveLabs()
@@ -205,8 +205,10 @@ class QLabsDrone:
                 "back": d.CAMERA_CSI_BACK, "right": d.CAMERA_CSI_RIGHT, "depth": d.CAMERA_DEPTH}
         self.live = [(name, cams[name]) for name in live]
         self.live_every, self._tick, self.overlay = max(1, live_every), 0, ""
-        for cam in {self.photo_cam, *(c for _, c in self.live)} - {None}:
-            d.set_image_capture_resolution(cam, width=photo_size[0], height=photo_size[1])
+        if photo_size:                       # otherwise each camera keeps QLabs' own resolution
+            for cam in {self.photo_cam, *(c for _, c in self.live)} - {None}:
+                d.set_image_capture_resolution(cam, width=photo_size[0], height=photo_size[1])
+        self._warned_black = False
         d.possess(self.camera)
 
     def capture(self, path):
@@ -216,8 +218,14 @@ class QLabsDrone:
         import cv2
         ok, _, img = self.drone.get_image(self.photo_cam)
         if ok and img is not None:
+            self._check_black(img)
             return bool(cv2.imwrite(path, img))
         return False
+
+    def _check_black(self, img):
+        if not self._warned_black and int(img.max()) < 8:
+            self._warned_black = True
+            print("warning: the camera returned a black image. If you set --photo-size, try without it.")
 
     def show_live(self):
         """Every live_every steps, grabs a frame from each live camera and shows them side by side in one
@@ -232,6 +240,7 @@ class QLabsDrone:
         for name, cam in self.live:
             ok, _, img = self.drone.get_image(cam)
             if ok and img is not None:
+                self._check_black(img)
                 img = cv2.resize(img, (int(img.shape[1] * 360 / img.shape[0]), 360))
                 cv2.putText(img, name, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 255), 2)
                 frames.append(img)
@@ -458,6 +467,8 @@ def main():
                     help="QLabs view to watch the flight from")
     ap.add_argument("--live", nargs="*", default=[], choices=["downward", "front", "left", "back", "right", "depth"],
                     help="qlabs: show these drone cameras live in a Python window while it flies, e.g. --live downward front")
+    ap.add_argument("--photo-size", type=int, nargs=2, default=None, metavar=("W", "H"),
+                    help="qlabs: ask QLabs for this camera resolution (even numbers); default keeps QLabs' own")
     ap.add_argument("--photos", choices=["downward", "front", "none"], default="downward",
                     help="qlabs: camera that takes a photo at every hexagon centre (none to turn it off)")
     ap.add_argument("--controller", choices=["pid", "p"], default="pid")
@@ -474,7 +485,8 @@ def main():
         base = flights[0]["points"][0][:2]
         if a.backend == "qlabs":
             drone = QLabsDrone(field, a.scale, a.markers, a.camera, base,
-                               photo_camera=None if a.photos == "none" else a.photos, live=a.live)
+                               photo_camera=None if a.photos == "none" else a.photos, live=a.live,
+                               photo_size=a.photo_size)
         elif a.backend == "qlabs-shape":
             drone = QLabsShapeDrone(field, a.scale, a.markers, base, a.wind)
             drone.time_scale = a.time_scale

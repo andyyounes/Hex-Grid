@@ -73,7 +73,7 @@ The QLabs backend uses the QDrone 2 API: `spawn_id` to place the drone, `set_vel
 
 ## Camera
 
-With `--backend qlabs`, the QDrone 2 takes a photo with its downward camera (640 × 480) at every hexagon centre, as soon as it has settled there and before the hover ends. Photos are saved as `photos/<field>/flight_XX/stop_NNN_hex_<hexagon>.jpg`, and `photos.json` beside them records each photo's hexagon, time, target and measured position. Then
+With `--backend qlabs`, the QDrone 2 takes a photo with its downward camera (at QLabs' own resolution; `--photo-size W H` asks for another) at every hexagon centre, as soon as it has settled there and before the hover ends. Photos are saved as `photos/<field>/flight_XX/stop_NNN_hex_<hexagon>.jpg`, and `photos.json` beside them records each photo's hexagon, time, target and measured position. Then
 
 ```bash
 python cases/12_qdrone_sim/photo_map.py
