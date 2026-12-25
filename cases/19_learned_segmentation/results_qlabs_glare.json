@@ -1,0 +1,73 @@
+{
+ "drawn photos only": {
+  "pixel_accuracy_right_half": 0.999,
+  "nogo_hexagons_found": 1,
+  "nogo_hexagons_missed": 0,
+  "free_hexagons_called_nogo": 0
+ },
+ "with the QLabs half": {
+  "pixel_accuracy_right_half": 0.958,
+  "nogo_hexagons_found": 1,
+  "nogo_hexagons_missed": 0,
+  "free_hexagons_called_nogo": 0
+ },
+ "glare": {
+  "T": 0.969,
+  "k": 1,
+  "shift": -1.75,
+  "plain_T": 0.969,
+  "plain_shift": -1.75,
+  "tests": [
+   {
+    "field": "test_field",
+    "glare_pixels": 5415,
+    "plain": {
+     "ece_in_glare": 0.001,
+     "ece_everywhere": 0.014,
+     "wrongly_free_pixels": 2069,
+     "wrongly_free_flagged_unsure": 0.252,
+     "unsure_share": 0.021
+    },
+    "glare_aware": {
+     "ece_in_glare": 0.008,
+     "ece_everywhere": 0.015,
+     "wrongly_free_pixels": 2069,
+     "wrongly_free_flagged_unsure": 0.252,
+     "unsure_share": 0.021
+    },
+    "glare_rule": {
+     "ece_in_glare": 0.001,
+     "ece_everywhere": 0.014,
+     "wrongly_free_pixels": 2069,
+     "wrongly_free_flagged_unsure": 0.252,
+     "unsure_share": 0.042
+    }
+   },
+   {
+    "field": "real_field",
+    "glare_pixels": 5269,
+    "plain": {
+     "ece_in_glare": 0.042,
+     "ece_everywhere": 0.02,
+     "wrongly_free_pixels": 10043,
+     "wrongly_free_flagged_unsure": 0.34,
+     "unsure_share": 0.03
+    },
+    "glare_aware": {
+     "ece_in_glare": 0.035,
+     "ece_everywhere": 0.02,
+     "wrongly_free_pixels": 10043,
+     "wrongly_free_flagged_unsure": 0.34,
+     "unsure_share": 0.03
+    },
+    "glare_rule": {
+     "ece_in_glare": 0.042,
+     "ece_everywhere": 0.02,
+     "wrongly_free_pixels": 10043,
+     "wrongly_free_flagged_unsure": 0.363,
+     "unsure_share": 0.05
+    }
+   }
+  ]
+ }
+}

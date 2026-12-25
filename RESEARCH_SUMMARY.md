@@ -29,6 +29,8 @@ A drone photographs an agricultural field by stopping at the centre of every cel
 | Grid chosen by the mission (new) | most cells vs fewest flights, then least energy | **by mission** | real field: 14 flights instead of 15, 3.4% less energy |
 | Segmentation uncertainty (new) | colour thresholds [12] vs a calibrated per-pixel network (temperature and bias scaling) | **calibrated model** | calibration error 0.004; IoU at dusk 0.90 against 0.31 for colour thresholds |
 | Several drones, one fails | static zones, LPT scheduling [34], auction [35, 36], zones + auction | **zones + auction** | all 209 cells covered against 176 for static zones (test), with 6 messages against 48 for a full auction |
+| Bidding on several flights at once, limited radio | sequential greedy auction vs CBBA with bundles [35] | **CBBA** | same mission time as the auction with full radio; agrees hop by hop when each drone hears only 2 neighbours, with half the messages (6 drones) |
+| Steady wind | tour planned with no wind, reversed, asymmetric TSP search [10] | **any good tour** (order doesn't matter) | with power ∝ airspeed², headwind and tailwind cancel exactly on a closed loop; a 0.5 m/s wind costs 25% more energy and 30 to 47% more flights |
 | Charging with fewer chargers than drones | full charge, partial charge, shortest charge first, joint booking [10, 11] | **joint booking / partial charge** | 5 drones, 3 chargers: 17.8 min against 21.1 (real field) |
 | Placement policy that transfers to new fields | REINFORCE on 300 random fields vs random placement | **neither** (negative result) | the policy did not beat random placement on unseen fields |
 
@@ -80,7 +82,7 @@ The planner works in simulation. I tested it in **Quanser Interactive Labs (QLab
 - Fly the same missions in Gazebo with ArduPilot SITL (worlds and scripts are ready in case 21) and compare time, distance and battery with QLabs and the energy model.
 - Fit the turn cost to real QDrone 2 flights.
 - Train the segmentation model on QLabs and real photos.
-- Full CBBA bundles for multi-UAV allocation [35], and wind as an asymmetric TSP [10].
+- Wind models where power isn't quadratic in airspeed, and missions with several bases, where an asymmetric TSP [10] does matter.
 
 ## References
 

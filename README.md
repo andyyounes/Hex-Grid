@@ -49,6 +49,8 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/19_learned_segmentation`](cases/19_learned_segmentation) | a small calibrated segmentation model: per hexagon, how much of it is no-go and how unsure the model is (glare), kept apart |
 | [`cases/20_rl_new_fields`](cases/20_rl_new_fields) | a reinforcement learning placement policy that reads the field and is tested on fields it never saw (it doesn't beat random yet) |
 | [`cases/21_gazebo`](cases/21_gazebo) | Gazebo worlds of both fields for ArduPilot SITL, lined up with case 11's GPS missions, and a script that flies and logs them |
+| [`cases/22_cbba`](cases/22_cbba) | full CBBA with bundles: drones bid on several flights at once and agree hop by hop when each only hears its neighbours |
+| [`cases/23_wind_atsp`](cases/23_wind_atsp) | wind as an asymmetric TSP: why the tour's order doesn't matter in a steady wind, and the battery split does |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -151,6 +153,8 @@ python cases/18_camera_footprint/footprint.py              # hexagon size from t
 python cases/19_learned_segmentation/learned_seg.py        # calibrated segmentation, partly no-go against unsure
 python cases/20_rl_new_fields/rl_new_fields.py             # a placement policy for new fields
 python cases/21_gazebo/gazebo_world.py                     # Gazebo worlds (then fly_missions.py, see its README)
+python cases/22_cbba/cbba.py                               # CBBA with bundles against the one-flight auction
+python cases/23_wind_atsp/wind_atsp.py                     # wind as an asymmetric TSP
 python cases/17_scenarios/plot_scenarios.py
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
@@ -415,7 +419,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
   - [x] Hand a drone's remaining hexagons to the others when it has to land early ([case 15](cases/15_fleet_auction)): with an auction, every hexagon is still photographed when drone 2 breaks part-way (zones keep 176 of 209, LPT 176 of 209)
 - [x] **Drones share the on-site plan** ([case 15](cases/15_fleet_auction)): in QLabs the scout takes the photo and plans live, each drone gets its own zone (zones + auction), keep apart by height and clear climb columns, and re-auction a broken drone's work; one window shows every drone's camera, and every run draws the paths
   - [x] Limited radio range ([case 17](cases/17_scenarios), radio): the broken drone's work spreads from drone to drone and is auctioned among those that know
-  - [ ] Full CBBA with bundles, for when drones bid on several flights at once
+  - [x] Full CBBA with bundles ([case 22](cases/22_cbba)): same result as the auction when all drones hear each other, and it still agrees hop by hop when each only hears its neighbours
   - [x] Fly the auction fleet in QLabs (zones + auction)
   - [x] Recharging ([case 16](cases/16_charging)): charging time on the pads instead of a 30 s battery swap
 - [ ] **Simulation in Gazebo** (other option)
@@ -429,9 +433,9 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [x] A reinforcement learning policy that reads the field image, so it carries over to new fields ([case 20](cases/20_rl_new_fields)): tried with a coarse 8 × 8 view, and it doesn't beat a random placement yet
   - [ ] Let it see the field at hexagon scale (a convolutional network over the full mask)
 - [x] Separate "partly no-go" from "unsure" in the no-go probability ([case 19](cases/19_learned_segmentation)): a calibrated model (calibration error 0.004), far better than colour thresholds in the dark
-  - [ ] Train it on QLabs photos too, and be more unsure under heavy glare
+  - [ ] Train it on several QLabs photos (one photo wasn't enough, [case 19](cases/19_learned_segmentation)); under heavy glare its mistakes stay confident, so a second photo from the other side is the answer
 - [x] Wind ([case 17](cases/17_scenarios), wind): drones measure the wind from their photo hovers, share it, and re-cut the flights nobody has started so none eats into the reserve
-- [ ] Wind as an asymmetric TSP (as in Alyassi et al.): for a closed tour in a steady wind the headwind and tailwind legs nearly cancel in time, so the energy split mattered more here
+- [x] Wind as an asymmetric TSP ([case 23](cases/23_wind_atsp)): with power growing with airspeed squared, headwind and tailwind cancel exactly on any closed loop, so the order gains nothing and the wind matters through the battery split
 - [x] Hexagon size from the camera footprint ([case 18](cases/18_camera_footprint)): r = 0.52 h for the QDrone 2's camera, so at 1.5 m a hexagon can be 0.77 m
 - [x] Several drones sharing fewer charging pads than drones ([case 16](cases/16_charging)): partial charging and booking flights and chargers together
 
@@ -494,6 +498,9 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `cases/19_learned_segmentation/learned_seg.py` | the segmentation model, its calibration and the per-hexagon maps (`model.npz` is the trained model) |
 | `cases/20_rl_new_fields/rl_new_fields.py` | REINFORCE across random fields, tested on new ones |
 | `cases/21_gazebo/gazebo_world.py`, `fly_missions.py` | Gazebo world files, and flying case 11's missions in SITL with a log |
+| `cases/22_cbba/cbba.py` | CBBA (bundle building and consensus) with full or neighbour-only radio, and a dropped drone |
+| `cases/23_wind_atsp/wind_atsp.py` | asymmetric leg costs in the wind, 2-opt and Or-opt on them, and the battery split |
+| `cases/19_learned_segmentation/qlabs_glare.py` | the segmentation model with a QLabs photo, and two ways to be more unsure under glare |
 | `cases/13_multi_drone/coordinate.py`, `plot_fleet.py` | several drones at once: flight sharing, departure delays, height layers, safety hold |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |
 | `demo/index.html`, `demo/template.html`, `demo/build_demo.py` | the browser demo, its source and the script that embeds the example fields |

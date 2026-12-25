@@ -1,0 +1,372 @@
+{
+ "test_field": {
+  "calm_search_no_wind": 1280.8,
+  "stops": 235,
+  "not_reachable_over_the_graph": 1,
+  "no_wind_energy": 1397.6,
+  "no_wind_flights": 10,
+  "runs": [
+   {
+    "wind_mps": 0.3,
+    "from_deg": 0,
+    "case4": 1492.5,
+    "reversed": 1488.3,
+    "atsp": 1349.4,
+    "calm_search": 1357.8,
+    "flights_case4": 12,
+    "flights_reversed": 11,
+    "flights_atsp": 10
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 45,
+    "case4": 1488.3,
+    "reversed": 1488.3,
+    "atsp": 1361.2,
+    "calm_search": 1357.8,
+    "flights_case4": 11,
+    "flights_reversed": 11,
+    "flights_atsp": 11
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 90,
+    "case4": 1488.3,
+    "reversed": 1484.1,
+    "atsp": 1357.8,
+    "calm_search": 1357.8,
+    "flights_case4": 11,
+    "flights_reversed": 11,
+    "flights_atsp": 11
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 135,
+    "case4": 1488.3,
+    "reversed": 1484.1,
+    "atsp": 1368.3,
+    "calm_search": 1357.8,
+    "flights_case4": 11,
+    "flights_reversed": 11,
+    "flights_atsp": 10
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 180,
+    "case4": 1484.1,
+    "reversed": 1484.1,
+    "atsp": 1372.5,
+    "calm_search": 1357.8,
+    "flights_case4": 11,
+    "flights_reversed": 11,
+    "flights_atsp": 11
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 225,
+    "case4": 1484.1,
+    "reversed": 1488.3,
+    "atsp": 1357.4,
+    "calm_search": 1357.8,
+    "flights_case4": 11,
+    "flights_reversed": 12,
+    "flights_atsp": 10
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 270,
+    "case4": 1488.3,
+    "reversed": 1480.0,
+    "atsp": 1349.4,
+    "calm_search": 1357.8,
+    "flights_case4": 11,
+    "flights_reversed": 11,
+    "flights_atsp": 10
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 315,
+    "case4": 1488.3,
+    "reversed": 1484.1,
+    "atsp": 1357.4,
+    "calm_search": 1357.8,
+    "flights_case4": 11,
+    "flights_reversed": 12,
+    "flights_atsp": 10
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 0,
+    "case4": 1649.6,
+    "reversed": 1649.6,
+    "atsp": 1486.3,
+    "calm_search": 1494.7,
+    "flights_case4": 13,
+    "flights_reversed": 14,
+    "flights_atsp": 12
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 45,
+    "case4": 1649.6,
+    "reversed": 1649.6,
+    "atsp": 1505.2,
+    "calm_search": 1494.7,
+    "flights_case4": 13,
+    "flights_reversed": 14,
+    "flights_atsp": 12
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 90,
+    "case4": 1649.6,
+    "reversed": 1645.4,
+    "atsp": 1505.0,
+    "calm_search": 1494.7,
+    "flights_case4": 13,
+    "flights_reversed": 13,
+    "flights_atsp": 12
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 135,
+    "case4": 1649.6,
+    "reversed": 1645.4,
+    "atsp": 1494.7,
+    "calm_search": 1494.7,
+    "flights_case4": 13,
+    "flights_reversed": 14,
+    "flights_atsp": 12
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 180,
+    "case4": 1649.6,
+    "reversed": 1645.4,
+    "atsp": 1494.8,
+    "calm_search": 1494.7,
+    "flights_case4": 14,
+    "flights_reversed": 14,
+    "flights_atsp": 13
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 225,
+    "case4": 1645.4,
+    "reversed": 1645.4,
+    "atsp": 1496.8,
+    "calm_search": 1494.7,
+    "flights_case4": 14,
+    "flights_reversed": 14,
+    "flights_atsp": 13
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 270,
+    "case4": 1645.4,
+    "reversed": 1645.4,
+    "atsp": 1490.7,
+    "calm_search": 1494.7,
+    "flights_case4": 14,
+    "flights_reversed": 14,
+    "flights_atsp": 13
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 315,
+    "case4": 1653.8,
+    "reversed": 1649.6,
+    "atsp": 1505.2,
+    "calm_search": 1494.7,
+    "flights_case4": 14,
+    "flights_reversed": 14,
+    "flights_atsp": 12
+   }
+  ]
+ },
+ "real_field": {
+  "calm_search_no_wind": 2219.4,
+  "stops": 404,
+  "not_reachable_over_the_graph": 1,
+  "no_wind_energy": 2310.7,
+  "no_wind_flights": 19,
+  "runs": [
+   {
+    "wind_mps": 0.3,
+    "from_deg": 0,
+    "case4": 2442.4,
+    "reversed": 2450.8,
+    "atsp": 2349.9,
+    "calm_search": 2350.3,
+    "flights_case4": 22,
+    "flights_reversed": 22,
+    "flights_atsp": 23
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 45,
+    "case4": 2455.0,
+    "reversed": 2455.0,
+    "atsp": 2349.9,
+    "calm_search": 2350.3,
+    "flights_case4": 22,
+    "flights_reversed": 23,
+    "flights_atsp": 23
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 90,
+    "case4": 2455.0,
+    "reversed": 2455.0,
+    "atsp": 2353.7,
+    "calm_search": 2350.3,
+    "flights_case4": 23,
+    "flights_reversed": 23,
+    "flights_atsp": 21
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 135,
+    "case4": 2455.0,
+    "reversed": 2455.0,
+    "atsp": 2359.1,
+    "calm_search": 2350.3,
+    "flights_case4": 22,
+    "flights_reversed": 23,
+    "flights_atsp": 22
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 180,
+    "case4": 2446.6,
+    "reversed": 2450.8,
+    "atsp": 2361.2,
+    "calm_search": 2350.3,
+    "flights_case4": 23,
+    "flights_reversed": 23,
+    "flights_atsp": 22
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 225,
+    "case4": 2446.6,
+    "reversed": 2450.8,
+    "atsp": 2367.5,
+    "calm_search": 2350.3,
+    "flights_case4": 23,
+    "flights_reversed": 22,
+    "flights_atsp": 22
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 270,
+    "case4": 2450.8,
+    "reversed": 2450.8,
+    "atsp": 2354.1,
+    "calm_search": 2350.3,
+    "flights_case4": 22,
+    "flights_reversed": 23,
+    "flights_atsp": 23
+   },
+   {
+    "wind_mps": 0.3,
+    "from_deg": 315,
+    "case4": 2463.3,
+    "reversed": 2455.0,
+    "atsp": 2354.1,
+    "calm_search": 2350.3,
+    "flights_case4": 22,
+    "flights_reversed": 23,
+    "flights_atsp": 23
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 0,
+    "case4": 2710.4,
+    "reversed": 2710.4,
+    "atsp": 2583.2,
+    "calm_search": 2583.1,
+    "flights_case4": 27,
+    "flights_reversed": 28,
+    "flights_atsp": 28
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 45,
+    "case4": 2718.8,
+    "reversed": 2710.4,
+    "atsp": 2587.3,
+    "calm_search": 2583.1,
+    "flights_case4": 27,
+    "flights_reversed": 27,
+    "flights_atsp": 27
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 90,
+    "case4": 2718.8,
+    "reversed": 2718.8,
+    "atsp": 2583.1,
+    "calm_search": 2583.1,
+    "flights_case4": 27,
+    "flights_reversed": 27,
+    "flights_atsp": 28
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 135,
+    "case4": 2718.8,
+    "reversed": 2718.8,
+    "atsp": 2591.8,
+    "calm_search": 2583.1,
+    "flights_case4": 28,
+    "flights_reversed": 28,
+    "flights_atsp": 28
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 180,
+    "case4": 2718.8,
+    "reversed": 2714.6,
+    "atsp": 2591.5,
+    "calm_search": 2583.1,
+    "flights_case4": 28,
+    "flights_reversed": 27,
+    "flights_atsp": 26
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 225,
+    "case4": 2710.4,
+    "reversed": 2714.6,
+    "atsp": 2587.3,
+    "calm_search": 2583.1,
+    "flights_case4": 28,
+    "flights_reversed": 28,
+    "flights_atsp": 28
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 270,
+    "case4": 2710.4,
+    "reversed": 2714.6,
+    "atsp": 2587.4,
+    "calm_search": 2583.1,
+    "flights_case4": 27,
+    "flights_reversed": 28,
+    "flights_atsp": 27
+   },
+   {
+    "wind_mps": 0.5,
+    "from_deg": 315,
+    "case4": 2714.6,
+    "reversed": 2714.6,
+    "atsp": 2587.2,
+    "calm_search": 2583.1,
+    "flights_case4": 27,
+    "flights_reversed": 28,
+    "flights_atsp": 27
+   }
+  ]
+ }
+}

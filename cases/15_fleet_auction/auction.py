@@ -490,7 +490,7 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             if scenario is not None:                        # e.g. wind pushing the drone
                 v = scenario.disturb(ctx, dr, v, pos[d])
             pos[d], yaw[d], vel[d], hit = fleet.step(d, qm.to_body(v, yaw[d]))
-            hits += int(hit)
+            hits += int(hit and pos[d][2] > 0.3)            # QLabs also flags touching the pad or the ground
         if scenario is not None:
             ctx.pos = pos
             scenario.step(ctx, t)

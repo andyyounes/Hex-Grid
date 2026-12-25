@@ -239,8 +239,18 @@ def sees_whole_field(rgb, calib, margin_px=3):
         return False
     box = field_box_px(found["A"], calib)
     h, w = rgb.shape[:2]
-    return bool((box[:, 0] >= margin_px).all() and (box[:, 0] < w - margin_px).all()
-                and (box[:, 1] >= margin_px).all() and (box[:, 1] < h - margin_px).all())
+    framed = bool((box[:, 0] >= margin_px).all() and (box[:, 0] < w - margin_px).all()
+                  and (box[:, 1] >= margin_px).all() and (box[:, 1] < h - margin_px).all())
+    if not framed:
+        return False
+    try:                                                     # the fence has to show too, closed, inside the square
+        import cv2
+        masks, A = photo_masks(rgb, calib)
+        poly, inside = fence_from_walls(masks["blue"])
+        box_area = abs(cv2.contourArea(box.astype(np.float32)))
+        return bool(inside.sum() > 0.25 * box_area)
+    except Exception:
+        return False
 
 
 def drone_overview(drone, field, scale, start_alt=6.0, step=2.0, max_alt=40.0, save_dir=None):
@@ -455,7 +465,9 @@ def fence_from_walls(blue, erode_px=0):
     import cv2
     h, w = blue.shape
     pts = np.column_stack(np.nonzero(blue)[::-1]).astype(np.int32)
-    hull_area = cv2.contourArea(cv2.convexHull(pts)) if len(pts) >= 3 else 0.0
+    if len(pts) < 50:
+        raise ValueError("no fence found in the overview photo")
+    hull_area = cv2.contourArea(cv2.convexHull(pts))
     c = None
     for k in (7, 11, 17, 25):                                # close gaps in the walls, more if needed
         walls = cv2.morphologyEx(blue.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((k, k), np.uint8))

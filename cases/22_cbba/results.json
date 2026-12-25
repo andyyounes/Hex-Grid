@@ -1,0 +1,894 @@
+{
+ "test_field_3_together": {
+  "pads": [
+   [
+    0.707,
+    1.849
+   ],
+   [
+    -1.144,
+    0.937
+   ],
+   [
+    0.243,
+    -1.436
+   ]
+  ],
+  "radio_m": null,
+  "links": 3,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 335.8,
+   "flying_s": 776.4,
+   "messages": 54,
+   "rounds": 9,
+   "conflicts": 0,
+   "queues": [
+    [
+     6,
+     3,
+     5
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "seconds": 0.001
+  },
+  "best_possible_s": 302.2,
+  "auction": {
+   "makespan_s": 335.8,
+   "flying_s": 776.4,
+   "messages": 42,
+   "rounds": 7,
+   "queues": [
+    [
+     3,
+     5,
+     6
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     0,
+     2
+    ]
+   ]
+  },
+  "failure": {
+   "flights_left": 4,
+   "flights_reassigned": 4,
+   "rounds": 4,
+   "messages": 8,
+   "conflicts": 0
+  }
+ },
+ "test_field_3_spread": {
+  "pads": [
+   [
+    4.815,
+    1.168
+   ],
+   [
+    -3.815,
+    2.644
+   ],
+   [
+    -0.359,
+    -4.17
+   ]
+  ],
+  "radio_m": 9.19,
+  "links": 3,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 354.6,
+   "flying_s": 819.2,
+   "messages": 54,
+   "rounds": 9,
+   "conflicts": 0,
+   "queues": [
+    [
+     6,
+     3,
+     5
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   "seconds": 0.002
+  },
+  "best_possible_s": 321.6,
+  "failure": {
+   "flights_left": 4,
+   "flights_reassigned": 4,
+   "rounds": 6,
+   "messages": 12,
+   "conflicts": 0
+  }
+ },
+ "test_field_4_together": {
+  "pads": [
+   [
+    0.707,
+    1.849
+   ],
+   [
+    -0.756,
+    1.609
+   ],
+   [
+    -0.756,
+    -0.512
+   ],
+   [
+    1.565,
+    -0.512
+   ]
+  ],
+  "radio_m": null,
+  "links": 6,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 295.8,
+   "flying_s": 778.4,
+   "messages": 96,
+   "rounds": 8,
+   "conflicts": 0,
+   "queues": [
+    [
+     6,
+     0
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3
+    ]
+   ],
+   "seconds": 0.002
+  },
+  "best_possible_s": 271.8,
+  "auction": {
+   "makespan_s": 295.8,
+   "flying_s": 778.4,
+   "messages": 84,
+   "rounds": 7,
+   "queues": [
+    [
+     0,
+     6
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3
+    ]
+   ]
+  },
+  "failure": {
+   "flights_left": 3,
+   "flights_reassigned": 3,
+   "rounds": 4,
+   "messages": 24,
+   "conflicts": 0
+  }
+ },
+ "test_field_4_spread": {
+  "pads": [
+   [
+    4.815,
+    1.168
+   ],
+   [
+    -1.355,
+    4.445
+   ],
+   [
+    -4.382,
+    -1.292
+   ],
+   [
+    1.355,
+    -4.319
+   ]
+  ],
+  "radio_m": 7.34,
+  "links": 4,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 309.0,
+   "flying_s": 824.0,
+   "messages": 72,
+   "rounds": 9,
+   "conflicts": 0,
+   "queues": [
+    [
+     6,
+     4
+    ],
+    [
+     1,
+     0
+    ],
+    [
+     2,
+     5
+    ],
+    [
+     3
+    ]
+   ],
+   "seconds": 0.002
+  },
+  "best_possible_s": 284.0,
+  "failure": {
+   "flights_left": 3,
+   "flights_reassigned": 3,
+   "rounds": 4,
+   "messages": 16,
+   "conflicts": 0
+  }
+ },
+ "test_field_6_together": {
+  "pads": [
+   [
+    0.707,
+    1.849
+   ],
+   [
+    -0.46,
+    2.134
+   ],
+   [
+    -1.144,
+    0.937
+   ],
+   [
+    -0.756,
+    -0.512
+   ],
+   [
+    0.243,
+    -1.436
+   ],
+   [
+    1.805,
+    -0.135
+   ]
+  ],
+  "radio_m": null,
+  "links": 15,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 186.8,
+   "flying_s": 795.6,
+   "messages": 270,
+   "rounds": 9,
+   "conflicts": 0,
+   "queues": [
+    [
+     6,
+     5
+    ],
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ],
+    [
+     0
+    ]
+   ],
+   "seconds": 0.003
+  },
+  "best_possible_s": 157.2,
+  "auction": {
+   "makespan_s": 186.8,
+   "flying_s": 795.6,
+   "messages": 210,
+   "rounds": 7,
+   "queues": [
+    [
+     5,
+     6
+    ],
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ],
+    [
+     0
+    ]
+   ]
+  },
+  "failure": {
+   "flights_left": 1,
+   "flights_reassigned": 1,
+   "rounds": 3,
+   "messages": 60,
+   "conflicts": 0
+  }
+ },
+ "test_field_6_spread": {
+  "pads": [
+   [
+    4.815,
+    1.168
+   ],
+   [
+    1.317,
+    4.536
+   ],
+   [
+    -3.815,
+    2.644
+   ],
+   [
+    -4.382,
+    -1.292
+   ],
+   [
+    -0.359,
+    -4.17
+   ],
+   [
+    3.365,
+    -3.054
+   ]
+  ],
+  "radio_m": 5.74,
+  "links": 6,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 199.4,
+   "flying_s": 838.2,
+   "messages": 120,
+   "rounds": 10,
+   "conflicts": 0,
+   "queues": [
+    [
+     6,
+     5
+    ],
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ],
+    [
+     0
+    ]
+   ],
+   "seconds": 0.004
+  },
+  "best_possible_s": 170.2,
+  "failure": {
+   "flights_left": 1,
+   "flights_reassigned": 1,
+   "rounds": 6,
+   "messages": 48,
+   "conflicts": 0
+  }
+ },
+ "real_field_3_together": {
+  "pads": [
+   [
+    1.43,
+    2.665
+   ],
+   [
+    -1.579,
+    1.993
+   ],
+   [
+    0.158,
+    0.156
+   ]
+  ],
+  "radio_m": null,
+  "links": 3,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 633.2,
+   "flying_s": 1347.8,
+   "messages": 72,
+   "rounds": 12,
+   "conflicts": 0,
+   "queues": [
+    [
+     12,
+     0,
+     2,
+     1,
+     10
+    ],
+    [
+     7,
+     4,
+     3,
+     5
+    ],
+    [
+     11,
+     6,
+     9,
+     8
+    ]
+   ],
+   "seconds": 0.009
+  },
+  "best_possible_s": 619.2,
+  "auction": {
+   "makespan_s": 633.2,
+   "flying_s": 1347.8,
+   "messages": 78,
+   "rounds": 13,
+   "queues": [
+    [
+     0,
+     1,
+     2,
+     10,
+     12
+    ],
+    [
+     3,
+     4,
+     5,
+     7
+    ],
+    [
+     6,
+     8,
+     9,
+     11
+    ]
+   ]
+  },
+  "failure": {
+   "flights_left": 10,
+   "flights_reassigned": 10,
+   "rounds": 8,
+   "messages": 16,
+   "conflicts": 0
+  }
+ },
+ "real_field_3_spread": {
+  "pads": [
+   [
+    5.792,
+    3.242
+   ],
+   [
+    -4.64,
+    5.888
+   ],
+   [
+    -1.42,
+    -4.522
+   ]
+  ],
+  "radio_m": 11.44,
+  "links": 3,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 677.4,
+   "flying_s": 1469.2,
+   "messages": 72,
+   "rounds": 12,
+   "conflicts": 0,
+   "queues": [
+    [
+     7,
+     0,
+     1,
+     9,
+     10
+    ],
+    [
+     12,
+     4,
+     3,
+     5
+    ],
+    [
+     11,
+     6,
+     2,
+     8
+    ]
+   ],
+   "seconds": 0.01
+  },
+  "best_possible_s": 662.2,
+  "failure": {
+   "flights_left": 10,
+   "flights_reassigned": 10,
+   "rounds": 9,
+   "messages": 18,
+   "conflicts": 0
+  }
+ },
+ "real_field_4_together": {
+  "pads": [
+   [
+    1.43,
+    2.665
+   ],
+   [
+    -1.591,
+    2.146
+   ],
+   [
+    -1.291,
+    0.544
+   ],
+   [
+    0.437,
+    0.474
+   ]
+  ],
+  "radio_m": null,
+  "links": 6,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 501.8,
+   "flying_s": 1356.6,
+   "messages": 108,
+   "rounds": 9,
+   "conflicts": 0,
+   "queues": [
+    [
+     12,
+     2,
+     1,
+     10
+    ],
+    [
+     7,
+     4,
+     9
+    ],
+    [
+     11,
+     6,
+     8
+    ],
+    [
+     0,
+     3,
+     5
+    ]
+   ],
+   "seconds": 0.007
+  },
+  "best_possible_s": null,
+  "auction": {
+   "makespan_s": 501.8,
+   "flying_s": 1356.6,
+   "messages": 156,
+   "rounds": 13,
+   "queues": [
+    [
+     1,
+     2,
+     10,
+     12
+    ],
+    [
+     4,
+     7,
+     9
+    ],
+    [
+     6,
+     8,
+     11
+    ],
+    [
+     0,
+     3,
+     5
+    ]
+   ]
+  },
+  "failure": {
+   "flights_left": 9,
+   "flights_reassigned": 9,
+   "rounds": 7,
+   "messages": 42,
+   "conflicts": 0
+  }
+ },
+ "real_field_4_spread": {
+  "pads": [
+   [
+    5.792,
+    3.242
+   ],
+   [
+    -1.786,
+    7.64
+   ],
+   [
+    -6.035,
+    -0.247
+   ],
+   [
+    1.834,
+    -4.397
+   ]
+  ],
+  "radio_m": 9.41,
+  "links": 4,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 534.6,
+   "flying_s": 1479.0,
+   "messages": 120,
+   "rounds": 15,
+   "conflicts": 0,
+   "queues": [
+    [
+     7,
+     4,
+     1,
+     10
+    ],
+    [
+     12,
+     3,
+     9
+    ],
+    [
+     11,
+     6,
+     8
+    ],
+    [
+     0,
+     2,
+     5
+    ]
+   ],
+   "seconds": 0.008
+  },
+  "best_possible_s": null,
+  "failure": {
+   "flights_left": 9,
+   "flights_reassigned": 9,
+   "rounds": 7,
+   "messages": 28,
+   "conflicts": 0
+  }
+ },
+ "real_field_6_together": {
+  "pads": [
+   [
+    1.43,
+    2.665
+   ],
+   [
+    -0.04,
+    3.743
+   ],
+   [
+    -1.579,
+    1.993
+   ],
+   [
+    -1.291,
+    0.544
+   ],
+   [
+    0.158,
+    0.156
+   ],
+   [
+    0.962,
+    1.523
+   ]
+  ],
+  "radio_m": null,
+  "links": 15,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 368.6,
+   "flying_s": 1386.6,
+   "messages": 360,
+   "rounds": 12,
+   "conflicts": 0,
+   "queues": [
+    [
+     7,
+     2,
+     10
+    ],
+    [
+     12,
+     3
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     11,
+     1
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     6,
+     8
+    ]
+   ],
+   "seconds": 0.014
+  },
+  "best_possible_s": null,
+  "auction": {
+   "makespan_s": 368.6,
+   "flying_s": 1386.6,
+   "messages": 390,
+   "rounds": 13,
+   "queues": [
+    [
+     2,
+     7,
+     10
+    ],
+    [
+     3,
+     12
+    ],
+    [
+     4,
+     9
+    ],
+    [
+     1,
+     11
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     6,
+     8
+    ]
+   ]
+  },
+  "failure": {
+   "flights_left": 7,
+   "flights_reassigned": 7,
+   "rounds": 7,
+   "messages": 140,
+   "conflicts": 0
+  }
+ },
+ "real_field_6_spread": {
+  "pads": [
+   [
+    5.792,
+    3.242
+   ],
+   [
+    1.37,
+    7.747
+   ],
+   [
+    -4.64,
+    5.888
+   ],
+   [
+    -6.035,
+    -0.247
+   ],
+   [
+    -1.42,
+    -4.522
+   ],
+   [
+    4.59,
+    -2.663
+   ]
+  ],
+  "radio_m": 6.63,
+  "links": 6,
+  "connected": true,
+  "cbba": {
+   "makespan_s": 393.0,
+   "flying_s": 1502.0,
+   "messages": 168,
+   "rounds": 14,
+   "conflicts": 0,
+   "queues": [
+    [
+     7,
+     1,
+     8
+    ],
+    [
+     12,
+     3
+    ],
+    [
+     4,
+     2
+    ],
+    [
+     11,
+     9
+    ],
+    [
+     0,
+     5
+    ],
+    [
+     6,
+     10
+    ]
+   ],
+   "seconds": 0.021
+  },
+  "best_possible_s": null,
+  "failure": {
+   "flights_left": 7,
+   "flights_reassigned": 7,
+   "rounds": 12,
+   "messages": 96,
+   "conflicts": 0
+  }
+ }
+}
