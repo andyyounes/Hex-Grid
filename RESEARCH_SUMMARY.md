@@ -32,7 +32,7 @@ A drone photographs an agricultural field by stopping at the centre of every cel
 | Bidding on several flights at once, limited radio | sequential greedy auction vs CBBA with bundles [35] | **CBBA** | same mission time as the auction with full radio; agrees hop by hop when each drone hears only 2 neighbours, with half the messages (6 drones) |
 | Steady wind | tour planned with no wind, reversed, asymmetric TSP search [10] | **any good tour** (order doesn't matter) | with power ∝ airspeed², headwind and tailwind cancel exactly on a closed loop; a 0.5 m/s wind costs 25% more energy and 30 to 47% more flights |
 | Charging with fewer chargers than drones | full charge, partial charge, shortest charge first, joint booking [10, 11] | **joint booking / partial charge** | 5 drones, 3 chargers: 17.8 min against 21.1 (real field) |
-| Placement policy that transfers to new fields | REINFORCE on 300 random fields vs random placement | **neither** (negative result) | the policy did not beat random placement on unseen fields |
+| Placement policy that transfers to new fields | REINFORCE on 300 random fields (8 × 8 view), and a CNN on the 64 × 64 mask, vs random placement | **neither** (negative result) | neither beat random placement on unseen fields; 10 random placements reach within 1 to 4% of the best |
 
 
 ## Figures

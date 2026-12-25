@@ -51,6 +51,7 @@ Each case has its own folder with its results, charts and a short README.
 | [`cases/21_gazebo`](cases/21_gazebo) | Gazebo worlds of both fields for ArduPilot SITL, lined up with case 11's GPS missions, and a script that flies and logs them |
 | [`cases/22_cbba`](cases/22_cbba) | full CBBA with bundles: drones bid on several flights at once and agree hop by hop when each only hears its neighbours |
 | [`cases/23_wind_atsp`](cases/23_wind_atsp) | wind as an asymmetric TSP: why the tour's order doesn't matter in a steady wind, and the battery split does |
+| [`cases/24_cnn_placement`](cases/24_cnn_placement) | a convolutional network that sees the field at hexagon scale and picks the grid placement (no better than random on new fields yet) |
 
 ![Optimized coverage path on the test field](cases/01_test_field/charts/routes_2_after.png)
 
@@ -155,6 +156,7 @@ python cases/20_rl_new_fields/rl_new_fields.py             # a placement policy 
 python cases/21_gazebo/gazebo_world.py                     # Gazebo worlds (then fly_missions.py, see its README)
 python cases/22_cbba/cbba.py                               # CBBA with bundles against the one-flight auction
 python cases/23_wind_atsp/wind_atsp.py                     # wind as an asymmetric TSP
+python cases/24_cnn_placement/cnn_placement.py             # a CNN picks the grid placement
 python cases/17_scenarios/plot_scenarios.py
 python hex_path_planning.py         # test field only, numbers printed as tables
 python plot_results.py --show       # charts for results.json in matplotlib windows
@@ -431,7 +433,8 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 - [x] **Web demo** ([demo/index.html](demo/index.html)): upload a field image and see the hexagon grid, no-go zones and the route
 - [x] Score border coverage for every placement in the border walk, not only the finalists ([case 8](cases/08_border_walk)): on the real field, 3 fewer hexagons buy 3 points of border coverage
 - [x] A reinforcement learning policy that reads the field image, so it carries over to new fields ([case 20](cases/20_rl_new_fields)): tried with a coarse 8 × 8 view, and it doesn't beat a random placement yet
-  - [ ] Let it see the field at hexagon scale (a convolutional network over the full mask)
+  - [x] Let it see the field at hexagon scale ([case 24](cases/24_cnn_placement)): a convolutional network over the 64 × 64 mask is still no better than random on new fields
+  - [ ] A network that respects the lattice's symmetry, trained on far more fields
 - [x] Separate "partly no-go" from "unsure" in the no-go probability ([case 19](cases/19_learned_segmentation)): a calibrated model (calibration error 0.004), far better than colour thresholds in the dark
   - [ ] Train it on several QLabs photos (one photo wasn't enough, [case 19](cases/19_learned_segmentation)); under heavy glare its mistakes stay confident, so a second photo from the other side is the answer
 - [x] Wind ([case 17](cases/17_scenarios), wind): drones measure the wind from their photo hovers, share it, and re-cut the flights nobody has started so none eats into the reserve
@@ -500,6 +503,7 @@ Done: hexagon grid and placement search, no-go zones from segmentation, start-to
 | `cases/21_gazebo/gazebo_world.py`, `fly_missions.py` | Gazebo world files, and flying case 11's missions in SITL with a log |
 | `cases/22_cbba/cbba.py` | CBBA (bundle building and consensus) with full or neighbour-only radio, and a dropped drone |
 | `cases/23_wind_atsp/wind_atsp.py` | asymmetric leg costs in the wind, 2-opt and Or-opt on them, and the battery split |
+| `cases/24_cnn_placement/cnn_placement.py` | a small numpy CNN scoring 216 placements from the 64 × 64 field mask |
 | `cases/19_learned_segmentation/qlabs_glare.py` | the segmentation model with a QLabs photo, and two ways to be more unsure under glare |
 | `cases/13_multi_drone/coordinate.py`, `plot_fleet.py` | several drones at once: flight sharing, departure delays, height layers, safety hold |
 | `cases/plot_new_cases.py` | charts for cases 5-10 |
