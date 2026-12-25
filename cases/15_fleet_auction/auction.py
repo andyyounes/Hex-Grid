@@ -67,7 +67,8 @@ def make_tasks(plan):
     tasks = []
     for i, m in enumerate(plan["missions"]):
         pts = [tuple(p) for p in m["points"]]
-        tasks.append({"id": i, "name": f"flight {i + 1}", "points": pts, "nodes": list(m["nodes"]), "of": i})
+        tasks.append({"id": i, "name": f"flight {i + 1}", "points": pts, "nodes": list(m["nodes"]), "of": i,
+                      "energy": m.get("planned_energy")})
     return tasks
 
 
@@ -244,6 +245,7 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
         raise SystemExit("Planning failed; see the error above.")
     inp, p = box["inp"], box["p"]
     result = {"field": field, "survey": survey, "survey_altitude_m": round(h, 1),
+              "battery": battery, "battery_reserve": 0.2,
               "check": po.check(field, scale, inp), "planning_seconds": round(time.perf_counter() - t0, 1),
               "hexagons": p["count"], "flights": len(p["flights"]),
               "tour_length_m": round(p["tour_length"] * scale, 1), "placement": p["graph"]["placement"],
@@ -273,7 +275,9 @@ class Drone:
         self.i, self.pad, self.alt = i, pad, alt
         self.queue, self.pilot, self.task, self.last_i = [], None, None, 0
         self.ready_at, self.alive, self.started = 0.0, True, None
+        self.charge = None                                  # battery left, in the planner's energy units (None: unknown)
         self.flown = []                                     # (task id, start, end)
+        self.swaps = 0
 
 
 def survey_pilot(pad, centre, height, hover_s, speed):
@@ -300,6 +304,9 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
     base = tasks[0]["points"][0][:2]
     centre = tuple(np.mean([p[:2] for t in tasks for p in t["points"] if p[2]], axis=0))
     drones = [Drone(i, pads[i], alts[i]) for i in range(k)]
+    full = plan["battery"] * (1 - plan.get("battery_reserve", 0.2)) if plan.get("battery") else None
+    for dr in drones:                                       # every drone starts on a full battery
+        dr.charge = full
     all_hexes = set().union(*[hexes(t) for t in tasks])
     visited, owner = set(), {}
     tasks = {t["id"]: t for t in tasks}
@@ -450,13 +457,25 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             if dr.pilot is not None and dr.pilot.done:
                 if dr.task == "survey":
                     shared = True
+                    dr.charge = 0.0 if full is not None else None   # the scout's climb and hover aren't counted: swap
                     share_out(t)
                     if fail is not None and fail < k:        # part-way through the broken drone's own work
                         fail_time = t + fail_at * (projected_free(fail, t) - SWAP - t)
                 elif isinstance(dr.task, int):
                     dr.flown.append((dr.task, dr.started, t))
-                    dr.ready_at = scenario.on_landed(ctx, dr, t) if scenario is not None else t + SWAP
+                    if scenario is not None:
+                        dr.ready_at = scenario.on_landed(ctx, dr, t)
+                    elif full is None or tasks[dr.task].get("energy") is None:
+                        dr.ready_at = t + SWAP                # no battery figures: swap after every flight
+                    else:                                     # swap only when the next flight needs it
+                        dr.charge -= tasks[dr.task]["energy"]
+                        dr.ready_at = t
                 dr.pilot, dr.task = None, None
+            if dr.pilot is None and dr.alive and shared and dr.queue and t >= dr.ready_at and scenario is None \
+                    and full is not None and dr.charge is not None and tasks[dr.queue[0]].get("energy") is not None \
+                    and dr.charge < tasks[dr.queue[0]]["energy"]:
+                dr.charge, dr.ready_at = full, t + SWAP       # not enough left for the next flight: swap first
+                dr.swaps += 1
             if dr.pilot is None and dr.alive and shared and dr.queue and t >= dr.ready_at and \
                     (scenario is None or scenario.may_take_off(ctx, dr, t)):
                 dr.task = dr.queue.pop(0)
@@ -505,6 +524,7 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                        "out of action" if not dr.alive and dr.pilot is None else
                        "survey" if dr.task == "survey" else
                        "returning (fault)" if dr.task == "return" else
+                       "flying back to its pad" if isinstance(dr.task, int) and hexes(tasks[dr.task]) <= visited else
                        tasks[dr.task]["name"] if isinstance(dr.task, int) else
                        "battery swap" if t < dr.ready_at else "on its pad") for dr in drones]
             if live is not None:
@@ -528,6 +548,7 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             "time_s": round(t, 1), "hexagons": len(all_hexes), "visited": len(visited & all_hexes),
             "coverage": round(len(visited & all_hexes) / len(all_hexes), 3),
             "missed": sorted(int(n) for n in all_hexes - visited), "messages": messages,
+            "battery_swaps": sum(d.swaps for d in drones) if full is not None else None,
             "hold_s": round(holds * DT, 1), "collisions": hits, "too_close_s": round(too_close * DT, 1),
             "min_separation_m": round(min_sep, 2) if math.isfinite(min_sep) else None,
             "events": events, "auction": auction_log,
