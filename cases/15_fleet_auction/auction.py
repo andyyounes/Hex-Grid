@@ -227,7 +227,7 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
             near = ((np.mean([q[0] for q in pads]) - i_["origin"][0]) / scale,       # base next to the pads
                     (np.mean([q[1] for q in pads]) - i_["origin"][1]) / scale)
             box["p"] = po.plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], budget, battery, base_near=near,
-                               view=view)
+                               view=view, min_flights=len(pads))
         except Exception as e:
             box["error"] = e
 

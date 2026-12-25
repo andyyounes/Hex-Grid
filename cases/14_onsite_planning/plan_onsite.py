@@ -603,7 +603,7 @@ def shrink_polygon(fx, fy, d_units, field_size):
 
 # --------------------------------------------------------------------------- 4. plan
 
-def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=12):
+def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=12, m_min=1):
     """Cluster first, route second: cut the hexagons into m pie slices around the base with the same number
     of hexagons each, and plan one energy tour per slice. Tries m_start - 1 upwards and 12 starting angles;
     keeps the fewest flights, then the least energy. Flights stay compact and don't cross each other."""
@@ -611,7 +611,7 @@ def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=
     others = np.array([i for i in range(len(dist)) if i != base])
     ang = np.arctan2(py[others] - py[base], px[others] - px[base])
     best = None
-    for m in range(max(1, m_start - 1), m_start + 4):
+    for m in range(max(1, m_start - 1, m_min), max(m_start, m_min) + 4):
         for off in np.linspace(0, 2 * np.pi, offsets, endpoint=False):
             members = others[np.argsort((ang - off) % (2 * np.pi))]
             flights = []
@@ -670,9 +670,11 @@ def spiral_order(nodes, adj, x, y, start_idx):
     return order[s_:] + order[:s_]
 
 
-def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2, base_near=None, view=None):
+def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2, base_near=None, view=None,
+         min_flights=1):
     """base_near: (x, y) in field units where the drones' pads already are; the base is then the hexagon
-    nearest to it. view: a PlanView that is told about every step."""
+    nearest to it. view: a PlanView that is told about every step. min_flights: at least this many flights
+    (one per drone), so no drone waits on its pad when the battery alone would give fewer."""
     if view is not None:                                     # report the grid search as it improves
         orig_b, orig_l, orig_s = hp.build_waypoint_graph, hp.largest_component, hp.placement_search
         st = {"graph": None, "best": -1, "tries": 0, "method": ""}
@@ -732,9 +734,13 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
             tours.append((n_, e_, x[r_], y[r_]))
         view.tours_done(tours, pick)
     split = hp.energy_battery_split(e_order, dist, px_, py_, base_idx, beta, battery, reserve)
-    sectors = sector_flights(dist, px_, py_, base_idx, beta, battery, reserve, max(1, len(split)))
+    sectors = sector_flights(dist, px_, py_, base_idx, beta, battery, reserve, max(1, len(split), min_flights),
+                             m_min=min_flights)
     score = lambda fl: (len(fl), sum(f["energy"] for f in fl)) if fl else (np.inf, np.inf)
-    method = "sectors" if score(sectors) < score(split) else "tour split"
+    if len(split) < min_flights and sectors:                 # more drones than flights: one pie slice each
+        method = "sectors"
+    else:
+        method = "sectors" if score(sectors) < score(split) else "tour split"
     flights = sectors if method == "sectors" else split
     print(f"flights: one tour cut into pieces {len(split)} flights, energy {score(split)[1]:.0f}; "
           f"pie slices {len(sectors)} flights, energy {score(sectors)[1]:.0f}; using {method}", flush=True)
