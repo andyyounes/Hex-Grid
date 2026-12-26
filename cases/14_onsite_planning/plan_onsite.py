@@ -593,9 +593,10 @@ def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=None, camera
 
 
 SEGMENTER = "colour"        # "colour" thresholds, or case 19's learned "model" (--segmenter)
-FENCE_HEIGHT_M = 0.0        # fence height (m) to correct the overview photo's perspective for; 0 = off (default).
+EDGE_STOPS = True           # hexagons whose centre is inside the fence but too close to it get a stop pulled inward
+FENCE_HEIGHT_M = 0.6        # fence height (m) to correct the overview photo's perspective for; 0 = off.
                             # The wooden fence is 0.6 m: from 20 m its top shows about 0.2 m further out than
-                            # its foot, so with 0 a few edge stops sit a little under the clearance (more hexagons)
+                            # its foot; without the correction some edge stops sit under the clearance
 FENCE_CLEARANCE_M = 0.3     # a hexagon centre must be this far inside the fence, or the hexagon counts as no-go:
                             # about the QDrone 2's half-width plus how far it drifts while it holds a photo
 
@@ -689,8 +690,72 @@ def spiral_order(nodes, adj, x, y, start_idx):
     return order[s_:] + order[:s_]
 
 
+def nearest_on_polygon(px, py, fx, fy):
+    """The point of the polygon's outline closest to (px, py)."""
+    best, bx, by = np.inf, px, py
+    for i in range(len(fx) - 1):
+        ax, ay, ex, ey = fx[i], fy[i], fx[i + 1], fy[i + 1]
+        dx, dy = ex - ax, ey - ay
+        t = 0.0 if dx == dy == 0 else min(1.0, max(0.0, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)))
+        qx, qy = ax + t * dx, ay + t * dy
+        d = math.hypot(px - qx, py - qy)
+        if d < best:
+            best, bx, by = d, qx, qy
+    return bx, by, best
+
+
+def add_edge_stops(graph, comp, mask, plan_fx, plan_fy, outer_fx, outer_fy, max_shift=None):
+    """Hexagons whose centre is inside the fence but closer to it than the clearance get a photo stop too: the
+    nearest point that is far enough inside (on the planning fence), at most max_shift away from the centre.
+    From the flying height one photo still covers the whole hexagon from there. Returns how many were added."""
+    r = hp.radius
+    max_shift = r if max_shift is None else max_shift
+    gx, gy = np.asarray(graph["grid_x"]), np.asarray(graph["grid_y"])
+    fx, fy = np.asarray(plan_fx, float), np.asarray(plan_fy, float)
+    ox, oy = np.asarray(outer_fx, float), np.asarray(outer_fy, float)
+    ins_outer = hp.points_in_polygon(gx, gy, ox, oy)
+    ins_plan = hp.points_in_polygon(gx, gy, fx, fy)
+    cand = np.flatnonzero(ins_outer & ~ins_plan)
+    x, y = list(graph["x"]), list(graph["y"])
+    cx = list(graph.get("cx", x)), list(graph.get("cy", y))
+    cx, cy = list(cx[0]), list(cx[1])
+    adj = graph["adj"]
+    step = math.sqrt(3) * r
+    cxm, cym = np.mean(fx[:-1]), np.mean(fy[:-1])
+    added = 0
+    for g_ in cand:
+        hx, hy = float(gx[g_]), float(gy[g_])
+        if hp.cell_nogo_fraction(mask, hx, hy) >= hp.nogo_cell_fraction or hp.mask_value(mask, hx, hy):
+            continue
+        qx, qy, d = nearest_on_polygon(hx, hy, fx, fy)
+        if d > max_shift:
+            continue
+        k = 0.1 * r / max(1e-9, math.hypot(cxm - qx, cym - qy))    # a little inside, not on the line
+        qx, qy = qx + (cxm - qx) * k, qy + (cym - qy) * k
+        if hp.mask_value(mask, qx, qy):
+            continue
+        links = {}
+        for b in list(comp):
+            dd = math.hypot(x[b] - qx, y[b] - qy)
+            if 0 < dd < step * 1.35 and not hp.segment_crosses_mask(mask, qx, qy, x[b], y[b]):
+                links[b] = dd
+        if not links:
+            continue
+        n = len(x)
+        x.append(qx), y.append(qy), cx.append(hx), cy.append(hy)
+        adj.append({})
+        for b, dd in links.items():
+            adj[n][b] = dd
+            adj[b][n] = dd
+        comp.add(n) if isinstance(comp, set) else comp.append(n)
+        added += 1
+    graph["x"], graph["y"], graph["cx"], graph["cy"] = np.array(x), np.array(y), np.array(cx), np.array(cy)
+    graph["edge_stops"] = added
+    return added
+
+
 def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2, base_near=None, view=None,
-         min_flights=1):
+         min_flights=1, outer_fence=None):
     """base_near: (x, y) in field units where the drones' pads already are; the base is then the hexagon
     nearest to it. view: a PlanView that is told about every step. min_flights: at least this many flights
     (one per drone), so no drone waits on its pad when the battery alone would give fewer."""
@@ -723,6 +788,11 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
         if view is not None:
             hp.build_waypoint_graph, hp.largest_component, hp.placement_search = orig_b, orig_l, orig_s
     graph, comp, adj = best["graph"], best["comp"], best["adj"]
+    if outer_fence is not None and EDGE_STOPS:              # hexagons by the fence: a stop pulled inward
+        comp = set(comp)
+        k_ = add_edge_stops(graph, comp, mask, fence_x, fence_y, outer_fence[0], outer_fence[1])
+        adj = graph["adj"]
+        print(f"edge stops: {k_} hexagons by the fence get a stop pulled inside the clearance", flush=True)
     x, y = graph["x"], graph["y"]
     nodes = list(comp)
     dist, prev = hp.all_pairs_shortest(adj, nodes)
@@ -805,7 +875,9 @@ def flights_for_drone(p, origin, scale):
         for n in route:
             pts.append((origin[0] + x[n] * scale, origin[1] + y[n] * scale, n in todo))
             todo.discard(n)
+        cxs, cys = p["graph"].get("cx", x), p["graph"].get("cy", y)
         out.append({"points": pts, "nodes": route, "planned_length_m": f["length"] * scale,
+                    "centres": [(origin[0] + cxs[n] * scale, origin[1] + cys[n] * scale) for n in route],
                     "planned_energy": f["energy"], "stops": len(f["stops"]) - 1})
     return out
 
@@ -1004,7 +1076,7 @@ def main():
                     help="find no-go pixels by colour thresholds or with case 19's learned model")
     ap.add_argument("--fence-clearance", type=float, default=FENCE_CLEARANCE_M,
                     help="a hexagon centre closer than this to the fence (m) counts as no-go")
-    ap.add_argument("--fence-height", type=float, default=0.0,
+    ap.add_argument("--fence-height", type=float, default=0.6,
                     help="correct the overview photo for a fence this tall (m, 0.6 in the QLabs scene); 0 = off")
     ap.add_argument("--survey", choices=["drone", "camera"], default="drone",
                     help="qlabs: who takes the overview photo, the QDrone 2 climbing above the field or a camera up there")
@@ -1061,7 +1133,8 @@ def main():
             box["inp"] = build_planner_inputs(img, calib, a.scale, camera_alt=h)
             i_ = box["inp"]
             view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
-            box["p"] = plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], a.budget, a.battery, view=view)
+            box["p"] = plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], a.budget, a.battery, view=view,
+                            outer_fence=(i_["fence_x"], i_["fence_y"]))
         except Exception as e:
             box["error"] = e
 

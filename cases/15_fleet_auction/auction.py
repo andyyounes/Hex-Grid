@@ -68,7 +68,8 @@ def make_tasks(plan):
     for i, m in enumerate(plan["missions"]):
         pts = [tuple(p) for p in m["points"]]
         tasks.append({"id": i, "name": f"flight {i + 1}", "points": pts, "nodes": list(m["nodes"]), "of": i,
-                      "energy": m.get("planned_energy")})
+                      "energy": m.get("planned_energy"),
+                      "centres": [tuple(c) for c in m.get("centres", [p[:2] for p in pts])]})
     return tasks
 
 
@@ -301,7 +302,7 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
             near = ((np.mean([q[0] for q in pads]) - i_["origin"][0]) / scale,       # base next to the pads
                     (np.mean([q[1] for q in pads]) - i_["origin"][1]) / scale)
             box["p"] = po.plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], budget, battery, base_near=near,
-                               view=view, min_flights=len(pads))
+                               view=view, min_flights=len(pads), outer_fence=(i_["fence_x"], i_["fence_y"]))
         except Exception as e:
             box["error"] = e
 
@@ -667,7 +668,7 @@ def main():
                     help="qlabs: window that shows the scout's plan being made, step by step")
     ap.add_argument("--fence-clearance", type=float, default=0.3,
                     help="a hexagon centre closer than this to the fence (m) counts as no-go")
-    ap.add_argument("--fence-height", type=float, default=0.0,
+    ap.add_argument("--fence-height", type=float, default=0.6,
                     help="correct the overview photo for a fence this tall (m, 0.6 in the QLabs scene); 0 = off")
     ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
@@ -715,7 +716,8 @@ def main():
                     lmap = None
                     if (a.live_map or ("on" if a.backend != "kinematic" else "off")) == "on":
                         import live_map as lm
-                        hexes = {n: p[:2] for t_ in tasks for n, p in zip(t_["nodes"], t_["points"]) if p[2]}
+                        hexes = {n: c for t_ in tasks for n, p, c in zip(t_["nodes"], t_["points"], t_["centres"])
+                                 if p[2]}                   # drawn on the hexagon's centre, also for an edge stop
                         lmap = lm.LiveMap(field, a.scale, hexes, plan.get("placement", {}).get("rotation", 0.0),
                                           pads=pads, title=f"Live map: {m}, {k} drones",
                                           nogo=plan.get("nogo_m", []), skipped=plan.get("skipped_m", []))
