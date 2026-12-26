@@ -832,13 +832,19 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
     sectors = sector_flights(dist, px_, py_, base_idx, beta, battery, reserve, max(1, len(split), min_flights),
                              m_min=min_flights)
     score = lambda fl: (len(fl), sum(f["energy"] for f in fl)) if fl else (np.inf, np.inf)
+    rounds = lambda fl: -(-len(fl) // max(1, min_flights)) if fl else np.inf
     if len(split) < min_flights and sectors:                 # more drones than flights: one pie slice each
         method = "sectors"
+    elif min_flights > 1 and sectors and rounds(sectors) <= rounds(split):
+        method = "sectors"                                   # drones fly at once: same number of rounds, so take
+                                                             # the pie slices, whose flights don't cross each other
     else:
         method = "sectors" if score(sectors) < score(split) else "tour split"
     flights = sectors if method == "sectors" else split
     print(f"flights: one tour cut into pieces {len(split)} flights, energy {score(split)[1]:.0f}; "
-          f"pie slices {len(sectors)} flights, energy {score(sectors)[1]:.0f}; using {method}", flush=True)
+          f"pie slices {len(sectors)} flights, energy {score(sectors)[1]:.0f}"
+          + (f" ({rounds(split)} vs {rounds(sectors)} rounds for {min_flights} drones)" if min_flights > 1 else "")
+          + f"; using {method}", flush=True)
     for f in flights:
         f["route"] = hp.expand_tour(f["order"], nodes, prev)
         f["stops"] = [nodes[i] for i in f["order"]]
