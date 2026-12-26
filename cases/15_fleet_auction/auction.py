@@ -67,9 +67,7 @@ def make_tasks(plan):
     tasks = []
     for i, m in enumerate(plan["missions"]):
         pts = [tuple(p) for p in m["points"]]
-        tasks.append({"id": i, "name": f"flight {i + 1}", "points": pts, "nodes": list(m["nodes"]), "of": i,
-                      "energy": m.get("planned_energy"),
-                      "centres": [tuple(c) for c in m.get("centres", [p[:2] for p in pts])]})
+        tasks.append({"id": i, "name": f"flight {i + 1}", "points": pts, "nodes": list(m["nodes"]), "of": i})
     return tasks
 
 
@@ -138,79 +136,6 @@ def auction(open_tasks, drones, free, dur, log=None, round0=0):
 
 
 # --------------------------------------------------------------------------- live cameras and the scout in QLabs
-
-class PhotoSaver:
-    """Saves the downward photo each drone takes at each hexagon centre: photos/<run>/flight_NN/hex_<n>.jpg,
-    with photos.json per flight (hexagon, drone, where), a contact sheet and a photo map for the whole run.
-    Only drones with a camera (QLabs QDrone 2) take photos; the stand-in drones have none."""
-
-    def __init__(self, fleet, folder):
-        drones = getattr(fleet, "drones", None) or []
-        self.on = bool(drones) and hasattr(drones[0], "CAMERA_DOWNWARD")
-        self.fleet, self.folder, self.shots = fleet, folder, []
-
-    def take(self, d, task, node, xy):
-        if not self.on:
-            return
-        import cv2
-        dr = self.fleet.drones[d]
-        ok, _, img = dr.get_image(dr.CAMERA_DOWNWARD)
-        if not ok or img is None or not img.size:
-            return
-        sub = f"flight_{task + 1:02d}"
-        os.makedirs(os.path.join(self.folder, sub), exist_ok=True)
-        name = f"hex_{int(node):04d}.jpg"
-        cv2.imwrite(os.path.join(self.folder, sub, name), img)
-        self.shots.append({"flight": sub, "file": name, "hexagon": int(node), "drone": d + 1,
-                           "target": [round(float(xy[0]), 3), round(float(xy[1]), 3)],
-                           "path": os.path.join(self.folder, sub, name)})
-
-    def finish(self, field, scale):
-        if not self.shots:
-            return None
-        for sub in sorted({s["flight"] for s in self.shots}):
-            with open(os.path.join(self.folder, sub, "photos.json"), "w") as fh:
-                json.dump([{k: v for k, v in s.items() if k != "path"} for s in self.shots if s["flight"] == sub],
-                          fh, indent=1)
-        try:
-            import photo_map as pm
-            shots = sorted(self.shots, key=lambda s: (s["flight"], s["file"]))
-            pm.contact_sheet(shots, os.path.join(self.folder, "contact_sheet.jpg"))
-            self.photo_map(field, scale, shots, os.path.join(self.folder, "photo_map.png"))
-        except Exception as e:
-            print(f"  photos saved, but the contact sheet or photo map failed: {e}")
-        print(f"  {len(self.shots)} photos saved in {self.folder}")
-        return self.folder
-
-
-    @staticmethod
-    def photo_map(field, scale, shots, out):
-        """Every photo drawn where it was taken, over the real fence (metres)."""
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        from PIL import Image
-        xy = np.array([s["target"] for s in shots])
-        gap = np.sort(np.hypot(*(xy[:, None, :] - xy[None, :, :]).transpose(2, 0, 1)), 1)[:, 1]
-        half = 0.45 * float(np.median(gap)) if len(xy) > 1 else 0.4
-        fig, ax = plt.subplots(figsize=(9, 9))
-        for (p0, p1) in fs.field_geometry(field, scale)[0]:
-            ax.plot([p0[0], p1[0]], [p0[1], p1[1]], color="black", lw=2)
-        for s in shots:
-            img = Image.open(s["path"]).convert("RGB")
-            w, h = img.size
-            x, y = s["target"]
-            ax.imshow(np.asarray(img), extent=[x - half, x + half, y - half * h / w, y + half * h / w], zorder=3)
-        ax.set_aspect("equal")
-        ax.set_xlim(xy[:, 0].min() - 2, xy[:, 0].max() + 2)
-        ax.set_ylim(xy[:, 1].min() - 2, xy[:, 1].max() + 2)
-        ax.set_title(f"{field.replace('_', ' ').capitalize()}: {len(shots)} QDrone 2 photos, each where it was taken")
-        ax.set_xlabel("x (m)")
-        ax.set_ylabel("y (m)")
-        fig.tight_layout()
-        fig.savefig(out, dpi=130)
-        plt.close(fig)
-
 
 class LiveView:
     """One OpenCV window with every drone's camera side by side, and what each drone is doing."""
@@ -297,12 +222,12 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
 
     def work():
         try:
-            box["inp"] = i_ = po.build_planner_inputs(img, calib, scale, camera_alt=h)
+            box["inp"] = i_ = po.build_planner_inputs(img, calib, scale)
             view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
             near = ((np.mean([q[0] for q in pads]) - i_["origin"][0]) / scale,       # base next to the pads
                     (np.mean([q[1] for q in pads]) - i_["origin"][1]) / scale)
             box["p"] = po.plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], budget, battery, base_near=near,
-                               view=view, min_flights=len(pads), outer_fence=(i_["fence_x"], i_["fence_y"]))
+                               view=view)
         except Exception as e:
             box["error"] = e
 
@@ -319,7 +244,6 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
         raise SystemExit("Planning failed; see the error above.")
     inp, p = box["inp"], box["p"]
     result = {"field": field, "survey": survey, "survey_altitude_m": round(h, 1),
-              "battery": battery, "battery_reserve": 0.2,
               "check": po.check(field, scale, inp), "planning_seconds": round(time.perf_counter() - t0, 1),
               "hexagons": p["count"], "flights": len(p["flights"]),
               "tour_length_m": round(p["tour_length"] * scale, 1), "placement": p["graph"]["placement"],
@@ -349,9 +273,7 @@ class Drone:
         self.i, self.pad, self.alt = i, pad, alt
         self.queue, self.pilot, self.task, self.last_i = [], None, None, 0
         self.ready_at, self.alive, self.started = 0.0, True, None
-        self.charge = None                                  # battery left, in the planner's energy units (None: unknown)
         self.flown = []                                     # (task id, start, end)
-        self.swaps = 0
 
 
 def survey_pilot(pad, centre, height, hover_s, speed):
@@ -371,16 +293,13 @@ def return_pilot(pos, pad, alt, speed):
 
 
 def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=None, fail_at=0.4,
-        survey=True, survey_height=16.0, start=None, live=None, live_map=None, scenario=None, photos=None):
+        survey=True, survey_height=16.0, start=None, live=None, live_map=None, scenario=None):
     """Fly the whole mission. Returns the measures and the record of who flew what.
     `scenario` (case 17) can hook in: when the plan is shared, when a drone lands, at every step, and when a
     broken drone's work goes to auction."""
     base = tasks[0]["points"][0][:2]
     centre = tuple(np.mean([p[:2] for t in tasks for p in t["points"] if p[2]], axis=0))
     drones = [Drone(i, pads[i], alts[i]) for i in range(k)]
-    full = plan["battery"] * (1 - plan.get("battery_reserve", 0.2)) if plan.get("battery") else None
-    for dr in drones:                                       # every drone starts on a full battery
-        dr.charge = full
     all_hexes = set().union(*[hexes(t) for t in tasks])
     visited, owner = set(), {}
     tasks = {t["id"]: t for t in tasks}
@@ -477,8 +396,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
         its own height) the lower number goes first, as in case 13."""
         d = dr.i
         for e, other in enumerate(drones):
-            if e == d or other.pilot is None or (pos[e][2] < 0.1 and nxt[2] < 0.1):
-                continue                                    # a drone parked on its own pad is never in the way
+            if e == d or (pos[e][2] < 0.1 and nxt[2] < 0.1):
+                continue
             dh = math.hypot(*(nxt[:2] - pos[e][:2]))
             if dh >= co.D_SAFE + BRAKE:
                 continue
@@ -531,25 +450,13 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             if dr.pilot is not None and dr.pilot.done:
                 if dr.task == "survey":
                     shared = True
-                    dr.charge = 0.0 if full is not None else None   # the scout's climb and hover aren't counted: swap
                     share_out(t)
                     if fail is not None and fail < k:        # part-way through the broken drone's own work
                         fail_time = t + fail_at * (projected_free(fail, t) - SWAP - t)
                 elif isinstance(dr.task, int):
                     dr.flown.append((dr.task, dr.started, t))
-                    if scenario is not None:
-                        dr.ready_at = scenario.on_landed(ctx, dr, t)
-                    elif full is None or tasks[dr.task].get("energy") is None:
-                        dr.ready_at = t + SWAP                # no battery figures: swap after every flight
-                    else:                                     # swap only when the next flight needs it
-                        dr.charge -= tasks[dr.task]["energy"]
-                        dr.ready_at = t
+                    dr.ready_at = scenario.on_landed(ctx, dr, t) if scenario is not None else t + SWAP
                 dr.pilot, dr.task = None, None
-            if dr.pilot is None and dr.alive and shared and dr.queue and t >= dr.ready_at and scenario is None \
-                    and full is not None and dr.charge is not None and tasks[dr.queue[0]].get("energy") is not None \
-                    and dr.charge < tasks[dr.queue[0]]["energy"]:
-                dr.charge, dr.ready_at = full, t + SWAP       # not enough left for the next flight: swap first
-                dr.swaps += 1
             if dr.pilot is None and dr.alive and shared and dr.queue and t >= dr.ready_at and \
                     (scenario is None or scenario.may_take_off(ctx, dr, t)):
                 dr.task = dr.queue.pop(0)
@@ -572,8 +479,6 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                         if n not in visited:
                             visited.add(n)
                             owner[n] = d
-                            if photos is not None:
-                                photos.take(d, dr.task, n, tk["points"][pi][:2])
                             if live_map is not None:
                                 live_map.photographed(n, d)
                 dr.last_i = dr.pilot.i
@@ -585,7 +490,7 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             if scenario is not None:                        # e.g. wind pushing the drone
                 v = scenario.disturb(ctx, dr, v, pos[d])
             pos[d], yaw[d], vel[d], hit = fleet.step(d, qm.to_body(v, yaw[d]))
-            hits += int(hit and pos[d][2] > 0.3)            # QLabs also flags touching the pad or the ground
+            hits += int(hit)
         if scenario is not None:
             ctx.pos = pos
             scenario.step(ctx, t)
@@ -600,7 +505,6 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                        "out of action" if not dr.alive and dr.pilot is None else
                        "survey" if dr.task == "survey" else
                        "returning (fault)" if dr.task == "return" else
-                       "flying back to its pad" if isinstance(dr.task, int) and hexes(tasks[dr.task]) <= visited else
                        tasks[dr.task]["name"] if isinstance(dr.task, int) else
                        "battery swap" if t < dr.ready_at else "on its pad") for dr in drones]
             if live is not None:
@@ -624,7 +528,6 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
             "time_s": round(t, 1), "hexagons": len(all_hexes), "visited": len(visited & all_hexes),
             "coverage": round(len(visited & all_hexes) / len(all_hexes), 3),
             "missed": sorted(int(n) for n in all_hexes - visited), "messages": messages,
-            "battery_swaps": sum(d.swaps for d in drones) if full is not None else None,
             "hold_s": round(holds * DT, 1), "collisions": hits, "too_close_s": round(too_close * DT, 1),
             "min_separation_m": round(min_sep, 2) if math.isfinite(min_sep) else None,
             "events": events, "auction": auction_log,
@@ -668,15 +571,13 @@ def main():
                     help="qlabs: window that shows the scout's plan being made, step by step")
     ap.add_argument("--fence-clearance", type=float, default=0.3,
                     help="a hexagon centre closer than this to the fence (m) counts as no-go")
-    ap.add_argument("--fence-height", type=float, default=0.6,
-                    help="correct the overview photo for a fence this tall (m, 0.6 in the QLabs scene); 0 = off")
     ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drones fly (on by default in QLabs)")
     ap.add_argument("--saved-plan", action="store_true",
                     help="qlabs: use case 14's saved plan instead of a new photo and plan by the scout")
     a = ap.parse_args()
-    fs.BUILDINGS, po.FENCE_CLEARANCE_M, po.FENCE_HEIGHT_M = a.buildings, a.fence_clearance, a.fence_height
+    fs.BUILDINGS, po.FENCE_CLEARANCE_M = a.buildings, a.fence_clearance
     fields = ["test_field", "real_field"] if a.field == "both" else [a.field]
     methods = ["zones", "lpt", "auction", "zones+auction"] if a.method == "all" else [a.method]
     counts = [a.drones] if a.drones else [2, 3]
@@ -716,17 +617,13 @@ def main():
                     lmap = None
                     if (a.live_map or ("on" if a.backend != "kinematic" else "off")) == "on":
                         import live_map as lm
-                        hexes = {n: c for t_ in tasks for n, p, c in zip(t_["nodes"], t_["points"], t_["centres"])
-                                 if p[2]}                   # drawn on the hexagon's centre, also for an edge stop
+                        hexes = {n: p[:2] for t_ in tasks for n, p in zip(t_["nodes"], t_["points"]) if p[2]}
                         lmap = lm.LiveMap(field, a.scale, hexes, plan.get("placement", {}).get("rotation", 0.0),
                                           pads=pads, title=f"Live map: {m}, {k} drones",
                                           nogo=plan.get("nogo_m", []), skipped=plan.get("skipped_m", []))
-                    shots = PhotoSaver(fleet, os.path.join(out, "photos", time.strftime("%Y%m%d_%H%M%S")
-                                                           + f"_{field}_{k}drones_{m}"))
                     r = run(fleet, plan, tasks, m, k, pads, alts, times, a.speed, a.hover, fail=fault,
                             fail_at=a.fault_at, survey=survey, survey_height=height, start=start, live=live,
-                            live_map=lmap, photos=shots)
-                    r["photos"] = shots.finish(field, a.scale)
+                            live_map=lmap)
                     if live is not None:
                         live.close()
                     if lmap is not None:

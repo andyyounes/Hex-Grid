@@ -1094,9 +1094,7 @@ def evaluate_placement(mask, fence_x, fence_y, u, v, rotation):
     sx, sy = lattice_shift(u, v, rotation)
     graph = build_waypoint_graph(mask, fence_x, fence_y, sx, sy, rotation)
     comp, adj = connected_restriction(graph)
-    extra = PLACEMENT_EXTRA(graph, comp) if PLACEMENT_EXTRA is not None else 0
-    return {"u": u, "v": v, "rotation": rotation, "graph": graph, "comp": comp, "adj": adj,
-            "count": len(comp) + extra}
+    return {"u": u, "v": v, "rotation": rotation, "graph": graph, "comp": comp, "adj": adj, "count": len(comp)}
 
 
 def tour_length_for(c):
@@ -1106,10 +1104,6 @@ def tour_length_for(c):
         t = coverage_tour(c["adj"], c["comp"], start)
         c["tour_length"] = calculate_total_distance(improve_tour(t["order"], t["dist"]), t["dist"])
     return c["tour_length"]
-
-
-PLACEMENT_EXTRA = None   # optional f(graph, comp) -> photo stops a placement gets beyond its hexagons (case 14's
-                         # edge stops by the fence), so the search counts them when it compares placements
 
 
 def placement_search(mask, fence_x, fence_y, method, budget=250, seed=1):
@@ -1129,8 +1123,7 @@ def placement_search(mask, fence_x, fence_y, method, budget=250, seed=1):
         nonlocal best
         sx, sy = lattice_shift(u, v, rot)
         graph = build_waypoint_graph(mask, fence_x, fence_y, sx, sy, rot)
-        comp = largest_component(graph["adj"])
-        count = len(comp) + (PLACEMENT_EXTRA(graph, comp) if PLACEMENT_EXTRA is not None else 0)
+        count = len(largest_component(graph["adj"]))
         if best is None or count > best[3]:
             best = (u, v, rot, count)
         history.append(best[3])
