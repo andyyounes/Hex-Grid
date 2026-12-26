@@ -667,13 +667,15 @@ def main():
                     help="qlabs: window that shows the scout's plan being made, step by step")
     ap.add_argument("--fence-clearance", type=float, default=0.3,
                     help="a hexagon centre closer than this to the fence (m) counts as no-go")
+    ap.add_argument("--fence-height", type=float, default=0.0,
+                    help="correct the overview photo for a fence this tall (m, 0.6 in the QLabs scene); 0 = off")
     ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drones fly (on by default in QLabs)")
     ap.add_argument("--saved-plan", action="store_true",
                     help="qlabs: use case 14's saved plan instead of a new photo and plan by the scout")
     a = ap.parse_args()
-    fs.BUILDINGS, po.FENCE_CLEARANCE_M = a.buildings, a.fence_clearance
+    fs.BUILDINGS, po.FENCE_CLEARANCE_M, po.FENCE_HEIGHT_M = a.buildings, a.fence_clearance, a.fence_height
     fields = ["test_field", "real_field"] if a.field == "both" else [a.field]
     methods = ["zones", "lpt", "auction", "zones+auction"] if a.method == "all" else [a.method]
     counts = [a.drones] if a.drones else [2, 3]

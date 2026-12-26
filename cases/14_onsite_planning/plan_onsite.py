@@ -555,12 +555,12 @@ def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=None, camera
     masks = dict(masks)
     shape = masks["red"].shape
     m_per_px = math.sqrt(abs(np.linalg.det(A[:, :2])))
-    if fence_margin_m is None:          # a few cm of safety; more for a drawn photo, whose walls come out thick
-        fence_margin_m = 0.04 if camera_alt else 0.12
+    if fence_margin_m is None:          # safety margin inside the walls found in the photo
+        fence_margin_m = 0.04 if (camera_alt and FENCE_HEIGHT_M > 0) else 0.12
     masks["blue"] = wall_pixels(masks["blue"])
     poly_px, inside = fence_from_walls(masks["blue"], erode_px=fence_margin_m / m_per_px)
     fx_m, fy_m = apply(A, poly_px[:, 0], poly_px[:, 1])
-    if camera_alt and centre_px is not None and camera_alt > FENCE_HEIGHT_M:
+    if FENCE_HEIGHT_M > 0 and camera_alt and centre_px is not None and camera_alt > FENCE_HEIGHT_M:
         # the photo is a perspective view: the top of the fence, FENCE_HEIGHT_M up, shows further out than its
         # foot by (distance from the point under the camera) x height / camera height. The squares that turn
         # pixels into metres lie on the ground, so the fence is pulled back towards that point.
@@ -593,7 +593,9 @@ def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=None, camera
 
 
 SEGMENTER = "colour"        # "colour" thresholds, or case 19's learned "model" (--segmenter)
-FENCE_HEIGHT_M = 0.6        # height of the wooden fence (field_scene's wall_height): its top shows further out
+FENCE_HEIGHT_M = 0.0        # fence height (m) to correct the overview photo's perspective for; 0 = off (default).
+                            # The wooden fence is 0.6 m: from 20 m its top shows about 0.2 m further out than
+                            # its foot, so with 0 a few edge stops sit a little under the clearance (more hexagons)
 FENCE_CLEARANCE_M = 0.3     # a hexagon centre must be this far inside the fence, or the hexagon counts as no-go:
                             # about the QDrone 2's half-width plus how far it drifts while it holds a photo
 
@@ -977,7 +979,7 @@ def plot_trajectory(trace, p, inp, scale, out_dir, field):
 # --------------------------------------------------------------------------- main
 
 def main():
-    global FENCE_CLEARANCE_M, SEGMENTER
+    global FENCE_CLEARANCE_M, FENCE_HEIGHT_M, SEGMENTER
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", choices=["simulate", "qlabs", "qlabs-shape"], default="simulate")
     ap.add_argument("--field", choices=["test_field", "real_field"], default="test_field",
@@ -1002,10 +1004,13 @@ def main():
                     help="find no-go pixels by colour thresholds or with case 19's learned model")
     ap.add_argument("--fence-clearance", type=float, default=FENCE_CLEARANCE_M,
                     help="a hexagon centre closer than this to the fence (m) counts as no-go")
+    ap.add_argument("--fence-height", type=float, default=0.0,
+                    help="correct the overview photo for a fence this tall (m, 0.6 in the QLabs scene); 0 = off")
     ap.add_argument("--survey", choices=["drone", "camera"], default="drone",
                     help="qlabs: who takes the overview photo, the QDrone 2 climbing above the field or a camera up there")
     a = ap.parse_args()
     fs.BUILDINGS, FENCE_CLEARANCE_M, SEGMENTER = a.buildings, a.fence_clearance, a.segmenter
+    FENCE_HEIGHT_M = a.fence_height
     out_dir = os.path.join(HERE, "out", a.backend)
     os.makedirs(out_dir, exist_ok=True)
 
