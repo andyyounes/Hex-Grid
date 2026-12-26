@@ -623,7 +623,7 @@ def shrink_polygon(fx, fy, d_units, field_size):
 
 # --------------------------------------------------------------------------- 4. plan
 
-def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=12, m_min=1):
+def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=12, m_min=1, m_max=None):
     """Cluster first, route second: cut the hexagons into m pie slices around the base with the same number
     of hexagons each, and plan one energy tour per slice. Tries m_start - 1 upwards and 12 starting angles;
     keeps the fewest flights, then the least energy. Flights stay compact and don't cross each other."""
@@ -631,7 +631,8 @@ def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=
     others = np.array([i for i in range(len(dist)) if i != base])
     ang = np.arctan2(py[others] - py[base], px[others] - px[base])
     best = None
-    for m in range(max(1, m_start - 1, m_min), max(m_start, m_min) + 4):
+    top = max(m_start, m_min) + 4 if m_max is None else max(m_max, max(m_start, m_min) + 4)
+    for m in range(max(1, m_start - 1, m_min), top):
         for off in np.linspace(0, 2 * np.pi, offsets, endpoint=False):
             members = others[np.argsort((ang - off) % (2 * np.pi))]
             flights = []
@@ -829,8 +830,10 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
             tours.append((n_, e_, x[r_], y[r_]))
         view.tours_done(tours, pick)
     split = hp.energy_battery_split(e_order, dist, px_, py_, base_idx, beta, battery, reserve)
+    same_rounds = -(-len(split) // min_flights) * min_flights + 1 if min_flights > 1 else None
     sectors = sector_flights(dist, px_, py_, base_idx, beta, battery, reserve, max(1, len(split), min_flights),
-                             m_min=min_flights)
+                             m_min=min_flights, m_max=same_rounds)   # several drones: try as many slices as
+                                                                     # still fit in the same number of rounds
     score = lambda fl: (len(fl), sum(f["energy"] for f in fl)) if fl else (np.inf, np.inf)
     rounds = lambda fl: -(-len(fl) // max(1, min_flights)) if fl else np.inf
     if len(split) < min_flights and sectors:                 # more drones than flights: one pie slice each
