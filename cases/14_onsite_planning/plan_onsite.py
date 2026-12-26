@@ -782,9 +782,15 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
             return orig_s(mask_, fx_, fy_, method, *args, **kw)
 
         hp.build_waypoint_graph, hp.largest_component, hp.placement_search = b_, l_, s_
+    if outer_fence is not None and EDGE_STOPS:              # the search counts each placement's edge stops too
+        def extra(g, comp_):
+            g2 = dict(g, x=np.array(g["x"]), y=np.array(g["y"]), adj=[dict(a) for a in g["adj"]])
+            return add_edge_stops(g2, set(comp_), mask, fence_x, fence_y, outer_fence[0], outer_fence[1])
+        hp.PLACEMENT_EXTRA = extra
     try:
         best, searches, _ = hp.optimize_grid_placement(mask, fence_x, fence_y, budget)
     finally:
+        hp.PLACEMENT_EXTRA = None
         if view is not None:
             hp.build_waypoint_graph, hp.largest_component, hp.placement_search = orig_b, orig_l, orig_s
     graph, comp, adj = best["graph"], best["comp"], best["adj"]
