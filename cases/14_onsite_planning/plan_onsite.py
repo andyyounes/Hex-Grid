@@ -308,8 +308,10 @@ def color_masks(img):
     tree = (s > 0.45) & (v > 0.12) & (h > 75) & (h < 160)        # trees: saturated green (pale grass stays free)
     water = (s > 0.55) & (v > 0.35) & (h > 190) & (h < 250)      # lakes: same hue as the floor, far more saturated
     red = red | tree | water
-    # the wooden fence: brown, darker than the yellow calibration square and the hay outside the field
-    wood = (s > 0.4) & (v > 0.18) & (v < 0.8) & (h > 16) & (h < 45)
+    # the wooden fence: brown, darker than the yellow calibration square and the hay outside the field.
+    # From 20 m up the walls are a pixel or two wide and blend with the floor (paler, more yellow), so the
+    # bounds are loose: the yellow square (hue about 64) and the hay (saturation about 0.1) still stay out
+    wood = (s > 0.25) & (v > 0.15) & (v < 0.8) & (h > 16) & (h < 55)
     return {"red": red, "blue": wood,
             "cyan": vivid & (h > 172) & (h < 198), "magenta": vivid & (h > 285) & (h < 330),
             "yellow": vivid & (h > 40) & (h < 70)}
