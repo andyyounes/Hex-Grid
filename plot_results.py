@@ -36,6 +36,22 @@ def _slug(text, n=40):
     return re.sub(r"[^a-z0-9]+", "_", first).strip("_")[:n].rstrip("_")
 
 
+def writable_path(path):
+    """path itself, or the same name with the time added when an old file there can't be overwritten
+    (on Windows: open in another program, synced by OneDrive, or made by an administrator terminal)."""
+    if not os.path.exists(path):
+        return path
+    try:
+        with open(path, "r+b"):
+            return path
+    except OSError:
+        import time
+        stem, ext = os.path.splitext(path)
+        new = f"{stem}_{time.strftime('%H%M%S')}{ext}"
+        print(f"  the old {os.path.basename(path)} can't be overwritten, so this one is saved as {os.path.basename(new)}")
+        return new
+
+
 def save_panels(fig, path, dpi=110, names=None):
     """Save every panel of fig as its own image in a charts/ folder next to path.
 
@@ -69,13 +85,9 @@ def save_panels(fig, path, dpi=110, names=None):
         boxes = [a.get_tightbbox(renderer) for a in keep]
         from matplotlib.transforms import Bbox
         bbox = Bbox.union(boxes).transformed(fig.dpi_scale_trans.inverted())
-        try:
-            fig.savefig(os.path.join(folder, name), dpi=dpi, bbox_inches=bbox.padded(0.25))
-        except PermissionError:                   # Windows: the old image is open in a viewer, so it is locked
-            import time
-            name = f"{stem}_{i + 1}_{label}_{time.strftime('%H%M%S')}.png"
-            fig.savefig(os.path.join(folder, name), dpi=dpi, bbox_inches=bbox.padded(0.25))
-            print(f"  the old chart is open in another program, so this one is saved as {name}")
+        target = writable_path(os.path.join(folder, name))
+        name = os.path.basename(target)
+        fig.savefig(target, dpi=dpi, bbox_inches=bbox.padded(0.25))
         for a, v in zip(others, state):
             a.set_visible(v)
         saved.append((name, title.replace("\n", " ")))

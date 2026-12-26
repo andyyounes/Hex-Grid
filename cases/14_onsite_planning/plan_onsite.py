@@ -1039,7 +1039,8 @@ def plot_trajectory(trace, p, inp, scale, out_dir, field):
     ax3.set_title(f"Trajectory in 3D: highest point {xyz[:, 2].max():.1f} m")
     ax3.view_init(elev=28, azim=-60)
     os.makedirs(os.path.join(out_dir, "charts"), exist_ok=True)
-    fig3.savefig(os.path.join(out_dir, "charts", f"trajectory_{field}_3_3d.png"), dpi=110, bbox_inches="tight")
+    fig3.savefig(pr.writable_path(os.path.join(out_dir, "charts", f"trajectory_{field}_3_3d.png")), dpi=110,
+                 bbox_inches="tight")
     plt.close(fig3)
 
     ax = fig.add_subplot(1, 2, 2)

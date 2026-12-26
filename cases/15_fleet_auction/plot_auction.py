@@ -134,8 +134,9 @@ def trajectory(r, out_dir, stem):
     flown = [float(np.sum(np.linalg.norm(np.diff(P[:, i], axis=0), axis=1))) for i in range(k)]
     ax.set_title(f"Paths from above: {r['method']}, {k} drones, {r['visited']} of {r['hexagons']} hexagons\n"
                  f"flown {', '.join(f'{f:.0f}' for f in flown)} m, done in {r['time_s'] / 60:.1f} min")
-    a = f"{stem}_trajectory_top.png"
-    fig.savefig(os.path.join(folder, a), dpi=110, bbox_inches="tight")
+    target = pr.writable_path(os.path.join(folder, f"{stem}_trajectory_top.png"))
+    a = os.path.basename(target)
+    fig.savefig(target, dpi=110, bbox_inches="tight")
     plt.close(fig)
 
     fig = plt.figure(figsize=(10, 8))
@@ -151,8 +152,9 @@ def trajectory(r, out_dir, stem):
     ax3.set_zlabel("height (m)")
     ax3.view_init(elev=28, azim=-60)
     ax3.set_title("Paths in 3D: one height per drone, climbs and landings above the pads")
-    b = f"{stem}_trajectory_3d.png"
-    fig.savefig(os.path.join(folder, b), dpi=110, bbox_inches="tight")
+    target = pr.writable_path(os.path.join(folder, f"{stem}_trajectory_3d.png"))
+    b = os.path.basename(target)
+    fig.savefig(target, dpi=110, bbox_inches="tight")
     plt.close(fig)
     return [a, b]
 

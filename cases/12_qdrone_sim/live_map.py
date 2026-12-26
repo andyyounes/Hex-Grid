@@ -123,6 +123,11 @@ class LiveMap:
 
     def save(self, path):
         if getattr(self, "last", None) is not None:
+            try:
+                import plot_results as pr
+                path = pr.writable_path(path)
+            except ImportError:
+                pass
             self.cv2.imwrite(path, self.last)
 
     def close(self):
