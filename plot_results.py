@@ -69,7 +69,13 @@ def save_panels(fig, path, dpi=110, names=None):
         boxes = [a.get_tightbbox(renderer) for a in keep]
         from matplotlib.transforms import Bbox
         bbox = Bbox.union(boxes).transformed(fig.dpi_scale_trans.inverted())
-        fig.savefig(os.path.join(folder, name), dpi=dpi, bbox_inches=bbox.padded(0.25))
+        try:
+            fig.savefig(os.path.join(folder, name), dpi=dpi, bbox_inches=bbox.padded(0.25))
+        except PermissionError:                   # Windows: the old image is open in a viewer, so it is locked
+            import time
+            name = f"{stem}_{i + 1}_{label}_{time.strftime('%H%M%S')}.png"
+            fig.savefig(os.path.join(folder, name), dpi=dpi, bbox_inches=bbox.padded(0.25))
+            print(f"  the old chart is open in another program, so this one is saved as {name}")
         for a, v in zip(others, state):
             a.set_visible(v)
         saved.append((name, title.replace("\n", " ")))
