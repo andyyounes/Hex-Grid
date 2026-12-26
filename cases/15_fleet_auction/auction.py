@@ -138,6 +138,79 @@ def auction(open_tasks, drones, free, dur, log=None, round0=0):
 
 # --------------------------------------------------------------------------- live cameras and the scout in QLabs
 
+class PhotoSaver:
+    """Saves the downward photo each drone takes at each hexagon centre: photos/<run>/flight_NN/hex_<n>.jpg,
+    with photos.json per flight (hexagon, drone, where), a contact sheet and a photo map for the whole run.
+    Only drones with a camera (QLabs QDrone 2) take photos; the stand-in drones have none."""
+
+    def __init__(self, fleet, folder):
+        drones = getattr(fleet, "drones", None) or []
+        self.on = bool(drones) and hasattr(drones[0], "CAMERA_DOWNWARD")
+        self.fleet, self.folder, self.shots = fleet, folder, []
+
+    def take(self, d, task, node, xy):
+        if not self.on:
+            return
+        import cv2
+        dr = self.fleet.drones[d]
+        ok, _, img = dr.get_image(dr.CAMERA_DOWNWARD)
+        if not ok or img is None or not img.size:
+            return
+        sub = f"flight_{task + 1:02d}"
+        os.makedirs(os.path.join(self.folder, sub), exist_ok=True)
+        name = f"hex_{int(node):04d}.jpg"
+        cv2.imwrite(os.path.join(self.folder, sub, name), img)
+        self.shots.append({"flight": sub, "file": name, "hexagon": int(node), "drone": d + 1,
+                           "target": [round(float(xy[0]), 3), round(float(xy[1]), 3)],
+                           "path": os.path.join(self.folder, sub, name)})
+
+    def finish(self, field, scale):
+        if not self.shots:
+            return None
+        for sub in sorted({s["flight"] for s in self.shots}):
+            with open(os.path.join(self.folder, sub, "photos.json"), "w") as fh:
+                json.dump([{k: v for k, v in s.items() if k != "path"} for s in self.shots if s["flight"] == sub],
+                          fh, indent=1)
+        try:
+            import photo_map as pm
+            shots = sorted(self.shots, key=lambda s: (s["flight"], s["file"]))
+            pm.contact_sheet(shots, os.path.join(self.folder, "contact_sheet.jpg"))
+            self.photo_map(field, scale, shots, os.path.join(self.folder, "photo_map.png"))
+        except Exception as e:
+            print(f"  photos saved, but the contact sheet or photo map failed: {e}")
+        print(f"  {len(self.shots)} photos saved in {self.folder}")
+        return self.folder
+
+
+    @staticmethod
+    def photo_map(field, scale, shots, out):
+        """Every photo drawn where it was taken, over the real fence (metres)."""
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from PIL import Image
+        xy = np.array([s["target"] for s in shots])
+        gap = np.sort(np.hypot(*(xy[:, None, :] - xy[None, :, :]).transpose(2, 0, 1)), 1)[:, 1]
+        half = 0.45 * float(np.median(gap)) if len(xy) > 1 else 0.4
+        fig, ax = plt.subplots(figsize=(9, 9))
+        for (p0, p1) in fs.field_geometry(field, scale)[0]:
+            ax.plot([p0[0], p1[0]], [p0[1], p1[1]], color="black", lw=2)
+        for s in shots:
+            img = Image.open(s["path"]).convert("RGB")
+            w, h = img.size
+            x, y = s["target"]
+            ax.imshow(np.asarray(img), extent=[x - half, x + half, y - half * h / w, y + half * h / w], zorder=3)
+        ax.set_aspect("equal")
+        ax.set_xlim(xy[:, 0].min() - 2, xy[:, 0].max() + 2)
+        ax.set_ylim(xy[:, 1].min() - 2, xy[:, 1].max() + 2)
+        ax.set_title(f"{field.replace('_', ' ').capitalize()}: {len(shots)} QDrone 2 photos, each where it was taken")
+        ax.set_xlabel("x (m)")
+        ax.set_ylabel("y (m)")
+        fig.tight_layout()
+        fig.savefig(out, dpi=130)
+        plt.close(fig)
+
+
 class LiveView:
     """One OpenCV window with every drone's camera side by side, and what each drone is doing."""
 
@@ -223,7 +296,7 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
 
     def work():
         try:
-            box["inp"] = i_ = po.build_planner_inputs(img, calib, scale)
+            box["inp"] = i_ = po.build_planner_inputs(img, calib, scale, camera_alt=h)
             view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
             near = ((np.mean([q[0] for q in pads]) - i_["origin"][0]) / scale,       # base next to the pads
                     (np.mean([q[1] for q in pads]) - i_["origin"][1]) / scale)
@@ -297,7 +370,7 @@ def return_pilot(pos, pad, alt, speed):
 
 
 def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=None, fail_at=0.4,
-        survey=True, survey_height=16.0, start=None, live=None, live_map=None, scenario=None):
+        survey=True, survey_height=16.0, start=None, live=None, live_map=None, scenario=None, photos=None):
     """Fly the whole mission. Returns the measures and the record of who flew what.
     `scenario` (case 17) can hook in: when the plan is shared, when a drone lands, at every step, and when a
     broken drone's work goes to auction."""
@@ -498,6 +571,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
                         if n not in visited:
                             visited.add(n)
                             owner[n] = d
+                            if photos is not None:
+                                photos.take(d, dr.task, n, tk["points"][pi][:2])
                             if live_map is not None:
                                 live_map.photographed(n, d)
                 dr.last_i = dr.pilot.i
@@ -642,9 +717,12 @@ def main():
                         lmap = lm.LiveMap(field, a.scale, hexes, plan.get("placement", {}).get("rotation", 0.0),
                                           pads=pads, title=f"Live map: {m}, {k} drones",
                                           nogo=plan.get("nogo_m", []), skipped=plan.get("skipped_m", []))
+                    shots = PhotoSaver(fleet, os.path.join(out, "photos", time.strftime("%Y%m%d_%H%M%S")
+                                                           + f"_{field}_{k}drones_{m}"))
                     r = run(fleet, plan, tasks, m, k, pads, alts, times, a.speed, a.hover, fail=fault,
                             fail_at=a.fault_at, survey=survey, survey_height=height, start=start, live=live,
-                            live_map=lmap)
+                            live_map=lmap, photos=shots)
+                    r["photos"] = shots.finish(field, a.scale)
                     if live is not None:
                         live.close()
                     if lmap is not None:

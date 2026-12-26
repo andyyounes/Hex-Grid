@@ -501,10 +501,12 @@ def fence_from_walls(blue, erode_px=0):
     return poly.astype(float), inside.astype(bool)
 
 
-def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=0.12):
-    """Turns the photo into what the planner takes: a no-go mask and a fence polygon in field units."""
+def build_planner_inputs(img, calib, scale, margin_m=1.0, fence_margin_m=None, camera_alt=None):
+    """Turns the photo into what the planner takes: a no-go mask and a fence polygon in field units.
+    camera_alt: height of the camera above the ground (m) for a real 3D photo, None for a drawn one."""
     masks, A = photo_masks(img, calib)
-    return inputs_from_masks(masks, A, scale, margin_m, fence_margin_m)
+    return inputs_from_masks(masks, A, scale, margin_m, fence_margin_m, camera_alt=camera_alt,
+                             centre_px=(img.shape[1] / 2, img.shape[0] / 2))
 
 
 def photo_masks(img, calib):
@@ -547,15 +549,24 @@ def photo_masks(img, calib):
     return masks, A
 
 
-def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=0.12):
+def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=None, camera_alt=None, centre_px=None):
     """Planner inputs from no-go and fence pixels and the pixel-to-metre map A (one photo, or several merged)."""
     import cv2
     masks = dict(masks)
     shape = masks["red"].shape
     m_per_px = math.sqrt(abs(np.linalg.det(A[:, :2])))
+    if fence_margin_m is None:          # a few cm of safety; more for a drawn photo, whose walls come out thick
+        fence_margin_m = 0.04 if camera_alt else 0.12
     masks["blue"] = wall_pixels(masks["blue"])
     poly_px, inside = fence_from_walls(masks["blue"], erode_px=fence_margin_m / m_per_px)
     fx_m, fy_m = apply(A, poly_px[:, 0], poly_px[:, 1])
+    if camera_alt and centre_px is not None and camera_alt > FENCE_HEIGHT_M:
+        # the photo is a perspective view: the top of the fence, FENCE_HEIGHT_M up, shows further out than its
+        # foot by (distance from the point under the camera) x height / camera height. The squares that turn
+        # pixels into metres lie on the ground, so the fence is pulled back towards that point.
+        nx, ny = apply(A, np.array([centre_px[0]]), np.array([centre_px[1]]))
+        k = 1.0 - FENCE_HEIGHT_M / camera_alt
+        fx_m, fy_m = nx[0] + (fx_m - nx[0]) * k, ny[0] + (fy_m - ny[0]) * k
     origin = np.array([fx_m.min() - margin_m, fy_m.min() - margin_m])
     extent = max(fx_m.max() - fx_m.min(), fy_m.max() - fy_m.min()) + 2 * margin_m
     field_size = int(math.ceil(extent / scale))
@@ -582,6 +593,7 @@ def inputs_from_masks(masks, A, scale, margin_m=1.0, fence_margin_m=0.12):
 
 
 SEGMENTER = "colour"        # "colour" thresholds, or case 19's learned "model" (--segmenter)
+FENCE_HEIGHT_M = 0.6        # height of the wooden fence (field_scene's wall_height): its top shows further out
 FENCE_CLEARANCE_M = 0.3     # a hexagon centre must be this far inside the fence, or the hexagon counts as no-go:
                             # about the QDrone 2's half-width plus how far it drifts while it holds a photo
 
@@ -1041,7 +1053,7 @@ def main():
 
     def do_plan():
         try:
-            box["inp"] = build_planner_inputs(img, calib, a.scale)
+            box["inp"] = build_planner_inputs(img, calib, a.scale, camera_alt=h)
             i_ = box["inp"]
             view.field(i_["mask"], i_["fence_x"], i_["fence_y"], i_["field_size"])
             box["p"] = plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], a.budget, a.battery, view=view)
