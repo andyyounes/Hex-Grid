@@ -454,12 +454,15 @@ def inverse(A):
 def wall_pixels(blue, keep_share=0.05):
     """Blue pixels that belong to the walls: drops small specks (the floor's grid lines can look blue)."""
     import cv2
-    n, lab, stats, _ = cv2.connectedComponentsWithStats(blue.astype(np.uint8), 8)
+    # from 20 m up a wall breaks into many short dashes, so pieces a few pixels apart are joined first;
+    # a piece of wall then belongs to its whole wall, and only specks far from any wall are dropped
+    joined = cv2.dilate(blue.astype(np.uint8), np.ones((7, 7), np.uint8))
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(joined, 8)
     if n < 2:
         return blue
     area = stats[1:, cv2.CC_STAT_AREA]
     keep = 1 + np.flatnonzero(area >= keep_share * area.max())
-    return np.isin(lab, keep)
+    return blue & np.isin(lab, keep)
 
 
 def fence_from_walls(blue, erode_px=0):
