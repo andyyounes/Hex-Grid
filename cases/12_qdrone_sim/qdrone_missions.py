@@ -315,6 +315,10 @@ def make_controller(kind):
     return PID() if kind == "pid" else PID(ki=0.0, kd=0.0)
 
 
+LANDED_Z = 0.2   # m: a drone this low and no longer sinking has landed. QLabs reads a drone resting on its pad
+                 # as about 0.1 m up, and it may touch down a few cm off the pad's centre, where it can't move.
+
+
 class Pilot:
     """Waypoint follower for one flight: take off at the pad, fly the route, stop and hover at new hexagon centres,
     land at the pad."""
@@ -355,6 +359,10 @@ class Pilot:
             target, stop, hover = self.targets[self.i]
             err = np.array(target) - p
             d = float(np.linalg.norm(err))
+            if self.i == len(self.targets) - 1 and p[2] < LANDED_Z and abs(float(v[2])) < 0.05 \
+                    and math.hypot(err[0], err[1]) < 0.5:
+                self._next(t)                                                   # on the ground by its pad: landed
+                continue                                                        # (it can't slide sideways there)
             if self.hold_until is not None:                                     # hold the point for the photo
                 self._hover_err = max(self._hover_err, d)
                 if t < self.hold_until:

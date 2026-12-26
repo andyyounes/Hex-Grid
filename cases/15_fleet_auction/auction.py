@@ -477,8 +477,8 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
         its own height) the lower number goes first, as in case 13."""
         d = dr.i
         for e, other in enumerate(drones):
-            if e == d or (pos[e][2] < 0.1 and nxt[2] < 0.1):
-                continue
+            if e == d or other.pilot is None or (pos[e][2] < 0.1 and nxt[2] < 0.1):
+                continue                                    # a drone parked on its own pad is never in the way
             dh = math.hypot(*(nxt[:2] - pos[e][:2]))
             if dh >= co.D_SAFE + BRAKE:
                 continue
