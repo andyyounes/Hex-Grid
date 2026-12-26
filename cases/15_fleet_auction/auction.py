@@ -68,7 +68,7 @@ def make_tasks(plan):
     for i, m in enumerate(plan["missions"]):
         pts = [tuple(p) for p in m["points"]]
         tasks.append({"id": i, "name": f"flight {i + 1}", "points": pts, "nodes": list(m["nodes"]), "of": i,
-                      "energy": m.get("planned_energy"),
+                      "energy": m.get("planned_energy"), "home": m.get("home"),
                       "centres": [tuple(c) for c in m.get("centres", [p[:2] for p in pts])]})
     return tasks
 
@@ -274,7 +274,21 @@ class Scout:
             self.live.show()
 
 
-def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, battery=250.0, show_plan=True):
+def spread_pads(field, scale, k, frac=0.5):
+    """Pads on a wide ring, one in each drone's part of the field: half way from the middle to the fence."""
+    edges, _, _ = fs.field_geometry(field, scale)
+    to_fence = []
+    for (x0, y0), (x1, y1) in edges:
+        dx, dy = x1 - x0, y1 - y0
+        t = max(0.0, min(1.0, (-x0 * dx - y0 * dy) / max(1e-9, dx * dx + dy * dy)))
+        to_fence.append(math.hypot(x0 + t * dx, y0 + t * dy))
+    ring = frac * min(to_fence)
+    return [(ring * math.cos(2 * math.pi * i / k + math.pi / 4), ring * math.sin(2 * math.pi * i / k + math.pi / 4))
+            for i in range(k)]
+
+
+def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, battery=250.0, show_plan=True,
+                homes=False):
     """The scout climbs until its downward camera sees the whole field, takes the overview photo, hovers
     there while it segments the photo and plans (case 14), then flies to above its pad at survey height."""
     import threading
@@ -302,7 +316,9 @@ def onsite_plan(fleet, field, scale, pads, out_dir, live=None, budget=250, batte
             near = ((np.mean([q[0] for q in pads]) - i_["origin"][0]) / scale,       # base next to the pads
                     (np.mean([q[1] for q in pads]) - i_["origin"][1]) / scale)
             box["p"] = po.plan(i_["mask"], i_["plan_fence_x"], i_["plan_fence_y"], budget, battery, base_near=near,
-                               view=view, min_flights=len(pads), outer_fence=(i_["fence_x"], i_["fence_y"]))
+                               view=view, min_flights=len(pads), outer_fence=(i_["fence_x"], i_["fence_y"]),
+                               homes=[((q[0] - i_["origin"][0]) / scale, (q[1] - i_["origin"][1]) / scale)
+                                      for q in pads] if homes else None)
         except Exception as e:
             box["error"] = e
 
@@ -397,7 +413,9 @@ def run(fleet, plan, tasks, method, k, pads, alts, times, speed, hover, fail=Non
     def share_out(t):
         nonlocal messages
         ids = sorted(tasks)
-        if method in ("zones", "zones+auction"):
+        if method in ("zones", "zones+auction") and all(tasks[i].get("home") is not None for i in ids):
+            q = [[i for i in ids if tasks[i]["home"] == d] for d in range(k)]   # pads spread out: own area
+        elif method in ("zones", "zones+auction"):
             q = zones([tasks[i] for i in ids], k, base, {i: dur[i][0] + SWAP for i in ids})
         elif method == "lpt":
             q = lpt([tasks[i] for i in ids], k, dur)
@@ -670,6 +688,8 @@ def main():
                     help="a hexagon centre closer than this to the fence (m) counts as no-go")
     ap.add_argument("--fence-height", type=float, default=0.6,
                     help="correct the overview photo for a fence this tall (m, 0.6 in the QLabs scene); 0 = off")
+    ap.add_argument("--pads", choices=["ring", "spread"], default="ring",
+                    help="ring: all pads round the middle; spread: pads half way out, each drone flies its own area")
     ap.add_argument("--buildings", type=int, default=3, help="buildings placed on free ground inside the field")
     ap.add_argument("--live-map", choices=["on", "off"], default=None,
                     help="window with the field from above, drawn while the drones fly (on by default in QLabs)")
@@ -695,13 +715,14 @@ def main():
                     alts = [co.ALT0 + co.DALT * d for d in range(k)]
                     live, start = None, None
                     if live_plan:                    # the scout photographs and plans in this run
-                        pads = fs.clear_pads(field, a.scale, co.pads_for((0.0, 0.0), k))   # off trees and houses
+                        layout = spread_pads(field, a.scale, k) if a.pads == "spread" else co.pads_for((0.0, 0.0), k)
+                        pads = fs.clear_pads(field, a.scale, layout)   # off trees and houses
                         fleet = make_fleet(a.backend, field, a.scale, pads, a.camera, a.time_scale)
                         fs.place_calibration(fleet.qlabs, field, a.scale)
                         live = LiveView(fleet, a.live) if a.live != "none" else None
                         po.TRACE.clear()
                         plan, start = onsite_plan(fleet, field, a.scale, pads, out, live,
-                                                  show_plan=a.plan_view != "off")
+                                                  show_plan=a.plan_view != "off", homes=a.pads == "spread")
                         survey, height = False, plan["survey_altitude_m"]
                     else:
                         base = plan["missions"][0]["points"][0][:2]

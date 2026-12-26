@@ -668,6 +668,42 @@ def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=
     return best[1] if best else []
 
 
+def pad_area_flights(dist, px, py, homes, beta, battery, reserve, iters=80):
+    """Pads spread out, one area per drone: every hexagon goes to the pad it is nearest to by flying distance,
+    with the areas evened out to the same number of hexagons, and each area is flown from its own pad. An area
+    too big for one battery is cut along its own tour into flights that each fit, so flights stay inside their
+    area and a drone doesn't cross the others' hexagons on its way out and back. Each flight keeps its pad."""
+    n, k = len(dist), len(homes)
+    d_home = dist[:, homes]
+    target, lam, step = n / k, np.zeros(k), 0.05 * float(np.median(d_home))
+    for _ in range(iters):
+        lab = np.argmin(d_home + lam, axis=1)
+        lab[homes] = np.arange(k)
+        lam += step * (np.bincount(lab, minlength=k) - target) / target
+    flights = []
+    for j, h in enumerate(homes):
+        idx = [h] + [int(i) for i in np.flatnonzero(lab == j) if i != h]
+        sub = dist[np.ix_(idx, idx)]
+        sx, sy = px[idx], py[idx]
+        o = hp.improve_tour(hp.solve_tsp_nearest_neighbor(sub, 0), sub)
+        o = hp.energy_two_opt(o, sub, sx, sy, beta)
+        q = o.index(0)
+        o = o[q:] + o[:q]
+        e, _ = hp.tour_energy(o, sub, sx, sy, beta)
+        if e <= battery * (1 - reserve):
+            pieces = [{"order": o, "energy": float(e), "length": hp.calculate_total_distance(o, sub),
+                       "waypoints": len(idx) - 1}]
+        else:
+            pieces = hp.energy_battery_split(o, sub, sx, sy, 0, beta, battery, reserve)
+            if not pieces:
+                return []
+        for q, f in enumerate(pieces):
+            order = [idx[i] for i in f["order"]] + ([h] if q == 0 else [])   # the pad's own hexagon: photo first
+            flights.append({"order": order, "energy": float(f["energy"]), "length": float(f["length"]),
+                            "waypoints": f["waypoints"] + (1 if q == 0 else 0), "home": j})
+    return flights
+
+
 def spiral_order(nodes, adj, x, y, start_idx):
     """Outer to inner: the ring of hexagons along the edge first (in order around the field), then the next
     ring in, and so on. Rings come from a breadth-first search inward from the edge hexagons."""
@@ -765,7 +801,7 @@ def add_edge_stops(graph, comp, mask, plan_fx, plan_fy, outer_fx, outer_fy, max_
 
 
 def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.2, base_near=None, view=None,
-         min_flights=1, outer_fence=None):
+         min_flights=1, outer_fence=None, homes=None):
     """base_near: (x, y) in field units where the drones' pads already are; the base is then the hexagon
     nearest to it. view: a PlanView that is told about every step. min_flights: at least this many flights
     (one per drone), so no drone waits on its pad when the battery alone would give fewer."""
@@ -853,6 +889,13 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
     else:
         method = "sectors" if score(sectors) < score(split) else "tour split"
     flights = sectors if method == "sectors" else split
+    if homes:                                                # pads spread out: one area per drone, from its own pad
+        hidx = [int(np.argmin(np.hypot(px_ - hx, py_ - hy))) for hx, hy in homes]
+        areas = pad_area_flights(dist, px_, py_, hidx, beta, battery, reserve) if len(set(hidx)) == len(hidx) else []
+        print(f"pads spread out: one area per pad {len(areas)} flights, energy "
+              f"{sum(f['energy'] for f in areas):.0f}" + ("" if areas else " (no plan: using the slices)"), flush=True)
+        if areas:
+            flights, method = areas, "one area per pad"
     print(f"flights: one tour cut into pieces {len(split)} flights, energy {score(split)[1]:.0f}; "
           f"pie slices {len(sectors)} flights, energy {score(sectors)[1]:.0f}"
           + (f" ({rounds(split)} vs {rounds(sectors)} rounds for {min_flights} drones)" if min_flights > 1 else "")
@@ -899,10 +942,13 @@ def flights_for_drone(p, origin, scale):
         for n in route:
             pts.append((origin[0] + x[n] * scale, origin[1] + y[n] * scale, n in todo))
             todo.discard(n)
+        if f.get("home") is not None and pts[0][2]:         # the pad's own hexagon is a photo stop, but the
+            pts.insert(0, pts[0][:2] + (False,))             # controller replaces a flight's first point with the
+            route.insert(0, route[0])                        # pad: start from a copy of it instead
         cxs, cys = p["graph"].get("cx", x), p["graph"].get("cy", y)
         out.append({"points": pts, "nodes": route, "planned_length_m": f["length"] * scale,
                     "centres": [(origin[0] + cxs[n] * scale, origin[1] + cys[n] * scale) for n in route],
-                    "planned_energy": f["energy"], "stops": len(f["stops"]) - 1})
+                    "planned_energy": f["energy"], "stops": len(f["stops"]) - 1, "home": f.get("home")})
     return out
 
 
