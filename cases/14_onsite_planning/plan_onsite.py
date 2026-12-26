@@ -625,15 +625,20 @@ def shrink_polygon(fx, fy, d_units, field_size):
 
 def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=12, m_min=1, m_max=None):
     """Cluster first, route second: cut the hexagons into m pie slices around the base with the same number
-    of hexagons each, and plan one energy tour per slice. Tries m_start - 1 upwards and 12 starting angles;
-    keeps the fewest flights, then the least energy. Flights stay compact and don't cross each other."""
+    of hexagons each, and plan one energy tour per slice. A slice too big for one battery is cut along its own
+    tour into flights that each fit, so every flight still stays inside its slice. Tries m_start - 1 up to
+    m_max slices and 12 starting angles; keeps the fewest flights, then the least energy. Flights stay compact
+    and don't cross each other."""
     usable = battery * (1 - reserve)
     others = np.array([i for i in range(len(dist)) if i != base])
     ang = np.arctan2(py[others] - py[base], px[others] - px[base])
     best = None
     top = max(m_start, m_min) + 4 if m_max is None else max(m_max, max(m_start, m_min) + 4)
     for m in range(max(1, m_start - 1, m_min), top):
-        for off in np.linspace(0, 2 * np.pi, offsets, endpoint=False):
+        if best is not None and m > best[0][0]:
+            break                                    # more slices than the best plan's flights can't win
+        n_off = offsets if m <= max(m_start, m_min) + 3 else max(1, offsets // 3)   # fewer angles further out
+        for off in np.linspace(0, 2 * np.pi, n_off, endpoint=False):
             members = others[np.argsort((ang - off) % (2 * np.pi))]
             flights = []
             for g in np.array_split(members, m):
@@ -645,17 +650,21 @@ def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=
                 k = o.index(0)
                 o = o[k:] + o[:k]
                 e, _ = hp.tour_energy(o, sub, sx, sy, beta)
-                if e > usable:
-                    flights = None
-                    break
-                flights.append({"order": [idx[i] for i in o], "energy": float(e),
-                                "length": hp.calculate_total_distance(o, sub), "waypoints": len(g)})
-            if flights is not None:
-                key = (m, sum(f["energy"] for f in flights))
+                if e <= usable:
+                    pieces = [{"order": o, "energy": float(e), "length": hp.calculate_total_distance(o, sub),
+                               "waypoints": len(g)}]
+                else:                                # too big for one battery: cut its tour into flights
+                    pieces = hp.energy_battery_split(o, sub, sx, sy, 0, beta, battery, reserve)
+                    if not pieces:
+                        flights = None
+                        break
+                for f in pieces:
+                    flights.append({"order": [idx[i] for i in f["order"]], "energy": float(f["energy"]),
+                                    "length": float(f["length"]), "waypoints": f["waypoints"]})
+            if flights:
+                key = (len(flights), sum(f["energy"] for f in flights))
                 if best is None or key < best[0]:
                     best = (key, flights)
-        if best is not None:
-            break
     return best[1] if best else []
 
 
