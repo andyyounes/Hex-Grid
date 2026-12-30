@@ -668,7 +668,24 @@ def sector_flights(dist, px, py, base, beta, battery, reserve, m_start, offsets=
     return best[1] if best else []
 
 
-def pad_area_flights(dist, px, py, homes, beta, battery, reserve, iters=80):
+def area_tour(idx, dist, px, py, rot):
+    """Tour of one area from its pad (idx[0]) in neat lawnmower rows: rows along each of the grid's three
+    directions, each polished by 2-opt and Or-opt on distance; keeps the shortest. Returns positions in idx."""
+    sub = dist[np.ix_(idx, idx)]
+    sx, sy = px[idx], py[idx]
+    best = None
+    for r in (rot, rot + 60, rot + 120):
+        o = hp.boustrophedon_order(list(range(len(idx))), sx, sy, r, 0)
+        o = hp.improve_tour(o, sub)
+        q = o.index(0)
+        o = o[q:] + o[:q]
+        length = hp.calculate_total_distance(o, sub)
+        if best is None or length < best[0]:
+            best = (length, o)
+    return best[1]
+
+
+def pad_area_flights(dist, px, py, homes, beta, battery, reserve, iters=80, rot=0.0):
     """Pads spread out, one area per drone: every hexagon goes to the pad it is nearest to by flying distance,
     with the areas evened out to the same number of hexagons, and each area is flown from its own pad. An area
     too big for one battery is cut along its own tour into flights that each fit, so flights stay inside their
@@ -685,10 +702,7 @@ def pad_area_flights(dist, px, py, homes, beta, battery, reserve, iters=80):
         idx = [h] + [int(i) for i in np.flatnonzero(lab == j) if i != h]
         sub = dist[np.ix_(idx, idx)]
         sx, sy = px[idx], py[idx]
-        o = hp.improve_tour(hp.solve_tsp_nearest_neighbor(sub, 0), sub)
-        o = hp.energy_two_opt(o, sub, sx, sy, beta)
-        q = o.index(0)
-        o = o[q:] + o[:q]
+        o = area_tour(idx, dist, px, py, rot)                 # lawnmower rows: neighbour to neighbour
         e, _ = hp.tour_energy(o, sub, sx, sy, beta)
         if e <= battery * (1 - reserve):
             pieces = [{"order": o, "energy": float(e), "length": hp.calculate_total_distance(o, sub),
@@ -891,7 +905,8 @@ def plan(mask, fence_x, fence_y, budget=250, battery=180.0, beta=2.0, reserve=0.
     flights = sectors if method == "sectors" else split
     if homes:                                                # pads spread out: one area per drone, from its own pad
         hidx = [int(np.argmin(np.hypot(px_ - hx, py_ - hy))) for hx, hy in homes]
-        areas = pad_area_flights(dist, px_, py_, hidx, beta, battery, reserve) if len(set(hidx)) == len(hidx) else []
+        areas = (pad_area_flights(dist, px_, py_, hidx, beta, battery, reserve, rot=rot)
+                 if len(set(hidx)) == len(hidx) else [])
         print(f"pads spread out: one area per pad {len(areas)} flights, energy "
               f"{sum(f['energy'] for f in areas):.0f}" + ("" if areas else " (no plan: using the slices)"), flush=True)
         if areas:
